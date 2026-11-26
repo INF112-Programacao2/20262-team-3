@@ -2,9 +2,11 @@
 #include <stdexcept>
 
 Chefe::Chefe(const std::string& nome, Mapa* mapa, int x, int y, int z,
-             int vida, int ataque, int defesa)
-    : Monstro(nome, mapa, x, y, z, vida, ataque, defesa, ALCANCE_CHEFE),
-      ataquesRealizados(0), posturaDefensiva(false) {}
+             int vida, int ataque, int defesa, int alcance, int raioArea,
+             bool ataqueMagico)
+    : Monstro(nome, mapa, x, y, z, vida, ataque, defesa, alcance, raioArea),
+      ataquesRealizados(0), posturaDefensiva(false),
+      ataqueMagico(ataqueMagico) {}
 
 std::string Chefe::tipo() const { return "Chefe"; }
 
@@ -25,6 +27,8 @@ int Chefe::atacar(Entidade& alvo) {
     int danoBruto = calcularAtaque();
     if (proximoAtaqueEForte())
         danoBruto *= MULTIPLICADOR_FORTE;
+    if (ataqueMagico)
+        danoBruto += alvo.calcularDefesa() / 2;   // ignora metade da defesa
 
     // Se o alvo ja estiver derrotado, receberDano lanca logic_error e o
     // contador e a postura nao mudam (o ataque nao aconteceu).

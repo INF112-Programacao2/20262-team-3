@@ -2,14 +2,17 @@
 #include <stdexcept>
 
 Monstro::Monstro(const std::string& nome, Mapa* mapa, int x, int y, int z,
-                 int vida, int ataque, int defesa, int alcance)
+                 int vida, int ataque, int defesa, int alcance, int raioArea)
     : Entidade(nome, mapa, x, y, z, vida, ataque, defesa),
-      alcanceBase(alcance) {
+      alcanceBase(alcance), raioAreaBase(raioArea) {
     if (alcance < 1)
         throw std::invalid_argument("Alcance invalido para " + nome);
+    if (raioArea < 0)
+        throw std::invalid_argument("Raio de area invalido para " + nome);
 }
 
 int Monstro::getAlcance() const { return alcanceBase; }
+int Monstro::getRaioArea() const { return raioAreaBase; }
 
 int Monstro::atacar(Entidade& alvo) {
     if (!estaViva())
@@ -22,3 +25,5 @@ int Monstro::atacar(Entidade& alvo) {
 }
 
 void Monstro::defender() {}
+bool Monstro::querInvocar() const { return false; }
+void Monstro::passarTurno() {}

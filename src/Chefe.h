@@ -7,12 +7,15 @@
 // Inimigo mais forte da fase. Tem duas acoes alem do ataque comum:
 //  - ataque forte: a cada 3o ataque, o dano bruto e dobrado;
 //  - postura defensiva (defender()): dobra a defesa ate o proximo ataque.
+// Opcionalmente o chefe pode ter alcance maior, raio de area e ataque magico
+// (ignora metade da defesa do alvo): e assim que o Arquimago do Mal e criado.
 // Quem decide QUANDO alternar entre atacar e defender e o bot (integrante 3).
 // Os valores padrao sao provisorios: o grupo ainda nao os definiu.
 class Chefe : public Monstro {
 private:
     int ataquesRealizados;
     bool posturaDefensiva;
+    bool ataqueMagico;
 
 public:
     static constexpr int VIDA_PADRAO = 150;
@@ -25,7 +28,8 @@ public:
 
     Chefe(const std::string& nome, Mapa* mapa, int x, int y, int z,
           int vida = VIDA_PADRAO, int ataque = ATAQUE_PADRAO,
-          int defesa = DEFESA_PADRAO);
+          int defesa = DEFESA_PADRAO, int alcance = ALCANCE_CHEFE,
+          int raioArea = 0, bool ataqueMagico = false);
 
     std::string tipo() const override;
 

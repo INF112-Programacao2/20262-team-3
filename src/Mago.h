@@ -5,7 +5,8 @@
 #include "Monstro.h"
 
 // Inimigo de longa distancia: ataque alto, pouca vida e defesa.
-// Sua magia atravessa parte da defesa do alvo.
+// Sua magia atravessa parte da defesa do alvo e, se tiver raio de area > 0,
+// atinge tambem o que estiver em volta do alvo (ver Combate).
 // Os valores padrao sao provisorios: o grupo ainda nao os definiu.
 class Mago : public Monstro {
 public:
@@ -16,7 +17,8 @@ public:
 
     Mago(const std::string& nome, Mapa* mapa, int x, int y, int z,
          int vida = VIDA_PADRAO, int ataque = ATAQUE_PADRAO,
-         int defesa = DEFESA_PADRAO);
+         int defesa = DEFESA_PADRAO, int alcance = ALCANCE_MAGO,
+         int raioArea = 0);
 
     std::string tipo() const override;
 

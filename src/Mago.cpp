@@ -2,8 +2,8 @@
 #include <stdexcept>
 
 Mago::Mago(const std::string& nome, Mapa* mapa, int x, int y, int z,
-           int vida, int ataque, int defesa)
-    : Monstro(nome, mapa, x, y, z, vida, ataque, defesa, ALCANCE_MAGO) {}
+           int vida, int ataque, int defesa, int alcance, int raioArea)
+    : Monstro(nome, mapa, x, y, z, vida, ataque, defesa, alcance, raioArea) {}
 
 std::string Mago::tipo() const { return "Mago"; }
 
