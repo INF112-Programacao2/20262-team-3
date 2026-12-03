@@ -3,6 +3,8 @@
 #include "Cultista.h"
 #include "FabricaMonstros.h"
 #include "Excecoes.h"
+#include "inventario.h"
+#include "controladorbot.h"
 #include <iostream>
 #include <sstream>
 #include <algorithm>
@@ -10,15 +12,23 @@
 
 JogoEngine::JogoEngine(Mapa* mapaInicial, Jogador* jogadorInicial,
                        std::vector<std::unique_ptr<Monstro>> monstrosIniciais,
-                       const std::string& caminhoLog)
+                       const std::string& caminhoLog,
+                       int capacidadeInventario)
     : mapaAtual(mapaInicial),
       jogador(jogadorInicial),
+      inventarioJogador(std::make_unique<Inventario>(capacidadeInventario)),
       monstros(std::move(monstrosIniciais)),
       log(caminhoLog),
       jogoEmAndamento(false) {
     if (mapaAtual != nullptr) {
         todosMapas.push_back(mapaAtual);
     }
+}
+
+JogoEngine::~JogoEngine() = default;
+
+Inventario* JogoEngine::getInventario() {
+    return inventarioJogador.get();
 }
 
 void JogoEngine::iniciarModoInterativo() {
@@ -34,16 +44,12 @@ void JogoEngine::iniciarModoInterativo() {
     while (jogoEmAndamento && !verificarFimDeJogo()) {
         exibirEstadoAtual();
 
-        std::cout << "\nComandos: [W/A/S/D] Mover | [ATACAR] Atacar | [USAR] Usar Pocao | [SAIR] Salvar e Sair\n> ";
+        std::cout << "\nComandos: [W/A/S/D] Mover | [ATACAR] Atacar | [INVENTARIO] Ver Itens | [USAR <nome>] Usar/Equipar | [SAIR] Salvar e Sair\n> ";
         if (!std::getline(std::cin, linhaComando)) {
             break;
         }
 
-        // Converte comando para maiúsculo para facilitar leitura
-        std::string cmdUpper = linhaComando;
-        std::transform(cmdUpper.begin(), cmdUpper.end(), cmdUpper.begin(), ::toupper);
-
-        if (cmdUpper == "SAIR") {
+        if (linhaComando == "SAIR" || linhaComando == "sair") {
             log.registrarEvento("Jogador encerrou a partida manualmente.");
             salvarPartida("save_partida.txt");
             jogoEmAndamento = false;
@@ -51,11 +57,10 @@ void JogoEngine::iniciarModoInterativo() {
         }
 
         try {
-            processarComandoJogador(cmdUpper);
+            processarComandoJogador(linhaComando);
             atualizarTurno();
         } catch (const std::exception& e) {
-            // Erros de movimento inválido, alvo fora de alcance ou comando inválido
-            // são registrados no log e NÃO consomem o turno do jogador
+            // Erros de comando, movimento ou item inválido não consomem o turno
             log.registrarEvento(std::string("Aviso: ") + e.what());
         }
     }
@@ -87,31 +92,86 @@ void JogoEngine::exibirEstadoAtual() const {
     std::cout << "----------------------------------------\n";
 }
 
-void JogoEngine::processarComandoJogador(const std::string& comando) {
-    if (comando.empty()) {
+void JogoEngine::processarComandoJogador(const std::string& comandoOriginal) {
+    if (comandoOriginal.empty()) {
         throw ComandoInvalidoException("Comando vazio.");
     }
 
-    if (comando == "W" || comando == "MOVER N" || comando == "NORTE") {
+    // Extrai a primeira palavra (acao) e o restante (argumento, ex: nome do item)
+    std::istringstream iss(comandoOriginal);
+    std::string acao;
+    iss >> acao;
+
+    std::string acaoUpper = acao;
+    std::transform(acaoUpper.begin(), acaoUpper.end(), acaoUpper.begin(), ::toupper);
+
+    if (acaoUpper == "W" || acaoUpper == "NORTE") {
         processarMovimentoJogador(0, -1);
-    } else if (comando == "S" || comando == "MOVER S" || comando == "SUL") {
+    } else if (acaoUpper == "S" || acaoUpper == "SUL") {
         processarMovimentoJogador(0, 1);
-    } else if (comando == "A" || comando == "MOVER O" || comando == "OESTE") {
+    } else if (acaoUpper == "A" || acaoUpper == "OESTE") {
         processarMovimentoJogador(-1, 0);
-    } else if (comando == "D" || comando == "MOVER L" || comando == "LESTE") {
+    } else if (acaoUpper == "D" || acaoUpper == "LESTE") {
         processarMovimentoJogador(1, 0);
-    } else if (comando == "ATACAR") {
+    } else if (acaoUpper == "ATACAR") {
         processarAtaqueJogador();
-    } else if (comando == "USAR") {
-        // Conectar com Inventario do Jogador quando subir no GitHub
-        log.registrarEvento("Comando USAR aguardando integracao do modulo de Inventario.");
+    } else if (acaoUpper == "INVENTARIO" || acaoUpper == "INV") {
+        exibirInventario();
+        // Olhar o inventario nao gasta turno: lanca aviso leve ou retorna antes
+        throw std::runtime_error("Inventario consultado.");
+    } else if (acaoUpper == "USAR") {
+        std::string nomeItem;
+        std::getline(iss >> std::ws, nomeItem);
+        if (nomeItem.empty()) {
+            throw ComandoInvalidoException("Informe o nome do item. Ex: USAR Pocao");
+        }
+        processarUsoItem(nomeItem);
     } else {
-        throw ComandoInvalidoException(comando);
+        throw ComandoInvalidoException(comandoOriginal);
+    }
+}
+
+void JogoEngine::exibirInventario() const {
+    std::cout << "\n=== INVENTARIO DE " << jogador->getNome() << " ===\n";
+    auto itens = inventarioJogador->getItens();
+    if (itens.empty()) {
+        std::cout << "(Vazio)\n";
+        return;
+    }
+    for (const Item* item : itens) {
+        std::cout << " - " << item->getNome()
+                  << " (HP: +" << item->getModificadorVida()
+                  << ", ATQ: +" << item->getModificadorAtaque()
+                  << ", DEF: +" << item->getModificadorDefesa() << ")\n";
+    }
+}
+
+void JogoEngine::processarUsoItem(const std::string& nomeItem) {
+    auto itens = inventarioJogador->getItens();
+    Item* alvo = nullptr;
+
+    for (Item* item : itens) {
+        if (item->getNome() == nomeItem) {
+            alvo = item;
+            break;
+        }
+    }
+
+    if (!alvo) {
+        throw std::logic_error("Item '" + nomeItem + "' nao encontrado no inventario.");
+    }
+
+    // Contrato do item.h (Integrante 3): cada subclasse aplica seu efeito no Jogador
+    alvo->usar(jogador);
+    log.registrarEvento(jogador->getNome() + " usou/equipou: " + alvo->getNome() + ".");
+
+    // Se for consumivel (Pocao), remove do inventario apos o uso
+    if (dynamic_cast<Pocao*>(alvo) != nullptr) {
+        inventarioJogador->removerItem(alvo);
     }
 }
 
 void JogoEngine::processarMovimentoJogador(int dx, int dy) {
-    // Posicao::movimentar ja valida colisao com obstaculos e outras entidades no Mapa
     bool moveu = jogador->getPosicao().movimentar(dx, dy, 0);
     if (!moveu) {
         throw ForaDosLimitesException("Caminho bloqueado por obstaculo ou outra entidade.");
@@ -121,7 +181,6 @@ void JogoEngine::processarMovimentoJogador(int dx, int dy) {
     log.registrarEvento(jogador->getNome() + " moveu-se para (" +
                         std::to_string(novaPos.x) + ", " + std::to_string(novaPos.y) + ").");
 
-    // Verifica se o jogador pisou em uma passagem para outra sala/mapa
     Mapa::Passagem passagem;
     if (novaPos.mapa && novaPos.mapa->verificarPassagens(novaPos.x, novaPos.y, passagem)) {
         if (passagem.mapaDestino != nullptr) {
@@ -134,8 +193,6 @@ void JogoEngine::processarMovimentoJogador(int dx, int dy) {
                                 std::string(mapaAtual->obterNome()));
         }
     }
-
-    // TODO (Integrante 3): Verificar se ha item coletavel na novaPos e adicionar ao inventario
 }
 
 void JogoEngine::processarAtaqueJogador() {
@@ -146,7 +203,6 @@ void JogoEngine::processarAtaqueJogador() {
         throw std::logic_error("Nenhum inimigo vivo no mapa atual para atacar.");
     }
 
-    // Alcance padrao corpo a corpo = 1 (pode ser ajustado se o Integrante 3 adicionar armas de alcance)
     int alcanceJogador = 1;
     ResultadoAtaque res = Combate::executarAtaqueComAlcance(*jogador, *alvo, alcanceJogador);
 
@@ -167,7 +223,6 @@ Monstro* JogoEngine::buscarMonstroMaisProximo(int& distanciaOut) const {
     for (const auto& m : monstros) {
         if (m && m->estaViva()) {
             int d = Combate::distancia(*jogador, *m);
-            // d >= 0 garante que estao no mesmo mapa
             if (d >= 0 && d < menorDist) {
                 menorDist = d;
                 maisProximo = m.get();
@@ -190,7 +245,6 @@ void JogoEngine::atualizarTurno() {
 }
 
 void JogoEngine::executarTurnoMonstros() {
-    // Guarda quantos monstros existem antes do loop para que recem-invocados nao ajam no mesmo turno
     size_t qtdMonstrosNoTurno = monstros.size();
 
     for (size_t i = 0; i < qtdMonstrosNoTurno; ++i) {
@@ -199,46 +253,50 @@ void JogoEngine::executarTurnoMonstros() {
             continue;
         }
 
-        // Ignora monstros que estao em outras salas/mapas diferentes do jogador
         int dist = Combate::distancia(*m, *jogador);
         if (dist < 0) {
             continue;
         }
 
-        // Contrato do Cultista.h: atualiza recarga e verifica invocacao
+        // Contrato do Cultista.h
         m->passarTurno();
         if (m->querInvocar()) {
             tentarInvocarAliado(m);
             continue;
         }
 
-        // TODO (Integrante 3): Substituir esta logica basica pela classe Bot quando estiver pronta
+        // Quando o Integrante 3 atualizar MapaGrid -> Mapa no ControladorBot,
+        // esta parte chamara: ControladorBot::executarTurno(m, jogador, mapaAtual);
+        int vidaAntes = jogador->getVida();
+
         if (Combate::alvoAoAlcance(*m, *jogador, m->getAlcance())) {
             std::vector<Entidade*> alvosPossiveis = { jogador };
             ResultadoArea resArea = Combate::executarAtaqueDeMonstro(*m, *jogador, alvosPossiveis);
 
             for (const auto& atingido : resArea.atingidos) {
                 if (atingido.alvo == jogador) {
-                    log.adicionarDanoSofrido(atingido.resultado.danoCausado);
                     log.registrarEvento(m->getNome() + " (" + m->tipo() + ") atacou " +
                                         jogador->getNome() + " causando " +
                                         std::to_string(atingido.resultado.danoCausado) + " de dano!");
                 }
             }
         } else {
-            // Aproximacao simples (placeholder ate o Bot do Integrante 3 entrar)
             Posicao::Dados pMonstro = m->getPosicao().obterPosicao();
             Posicao::Dados pJogador = jogador->getPosicao().obterPosicao();
 
             int dx = (pJogador.x > pMonstro.x) ? 1 : (pJogador.x < pMonstro.x ? -1 : 0);
             int dy = (pJogador.y > pMonstro.y) ? 1 : (pJogador.y < pMonstro.y ? -1 : 0);
 
-            // Tenta mover no eixo X primeiro; se bloqueado, tenta no eixo Y
             if (dx != 0 && m->getPosicao().movimentar(dx, 0, 0)) {
                 log.registrarEvento(m->getNome() + " aproximou-se do jogador.");
             } else if (dy != 0 && m->getPosicao().movimentar(0, dy, 0)) {
                 log.registrarEvento(m->getNome() + " aproximou-se do jogador.");
             }
+        }
+
+        int danoSofridoNoTurno = vidaAntes - jogador->getVida();
+        if (danoSofridoNoTurno > 0) {
+            log.adicionarDanoSofrido(danoSofridoNoTurno);
         }
 
         if (!jogador->estaViva()) {
@@ -254,7 +312,6 @@ void JogoEngine::tentarInvocarAliado(Monstro* invocador) {
     }
 
     Posicao::Dados pos = cultista->getPosicao().obterPosicao();
-    // Tenta celulas adjacentes (Norte, Sul, Leste, Oeste) para invocar o aliado
     const int deltas[4][2] = {{0, -1}, {0, 1}, {1, 0}, {-1, 0}};
 
     for (const auto& d : deltas) {
@@ -267,7 +324,6 @@ void JogoEngine::tentarInvocarAliado(Monstro* invocador) {
             monstros.push_back(std::move(novoMonstro));
             return;
         } catch (const std::exception&) {
-            // Celula ocupada ou obstaculo: tenta a proxima direcao
         }
     }
 }
@@ -297,6 +353,5 @@ bool JogoEngine::verificarFimDeJogo() {
 }
 
 void JogoEngine::salvarPartida(const std::string& caminhoSave) const {
-    // TODO (Proximo passo): Implementar serializacao do mapaAtual e inventario em caminhoSave
     std::cout << "[Save] Estrutura pronta para salvar estado em: " << caminhoSave << std::endl;
 }

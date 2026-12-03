@@ -3,7 +3,7 @@
 #include <iostream>
 
 
-void ControladorBot::executarTurno(Monstro* bot, Jogador* alvo, MapaGrid* mapa) {
+void ControladorBot::executarTurno(Monstro* bot, Jogador* alvo, Mapa* mapa) {
     // Identifica o tipo de monstro e reencaminha para a estratégia correta
     // Assumimos que o monstro tem um método getTipo() ou usamos RTTI (dynamic_cast)
     // Exemplo usando dynamic_cast para identificar a classe filha:
@@ -19,7 +19,7 @@ void ControladorBot::executarTurno(Monstro* bot, Jogador* alvo, MapaGrid* mapa) 
 }
 
 
-void ControladorBot::estrategiaGuerreiro(Monstro* bot, Jogador* alvo, MapaGrid* mapa) {
+void ControladorBot::estrategiaGuerreiro(Monstro* bot, Jogador* alvo, Mapa* mapa) {
     // Guerreiro prioriza a aproximação. O seu alcance é sempre 1 (corpo-a-corpo).
     if (estaNoAlcance(bot, alvo, 1)) {
         std::cout << "O Guerreiro está ao alcance e ataca!\n";
@@ -30,7 +30,7 @@ void ControladorBot::estrategiaGuerreiro(Monstro* bot, Jogador* alvo, MapaGrid* 
     }
 }
 
-void ControladorBot::estrategiaMago(Monstro* bot, Jogador* alvo, MapaGrid* mapa) {
+void ControladorBot::estrategiaMago(Monstro* bot, Jogador* alvo, Mapa* mapa) {
     // O Mago tenta respeitar o seu alcance (ex: 3 células de distância).
     int alcance = 3; // Valor de exemplo, substituir por: dynamic_cast<Mago*>(bot)->getAlcanceMagico();
     
@@ -43,7 +43,7 @@ void ControladorBot::estrategiaMago(Monstro* bot, Jogador* alvo, MapaGrid* mapa)
     }
 }
 
-void ControladorBot::estrategiaChefe(Monstro* bot, Jogador* alvo, MapaGrid* mapa) {
+void ControladorBot::estrategiaChefe(Monstro* bot, Jogador* alvo, Mapa* mapa) {
     // O Chefe alterna entre ataque forte e defesa, dependendo da sua fase
     
     bool modoDefesa = false; // Exemplo estático; precisará ler o estado real do Chefe
@@ -71,7 +71,7 @@ bool ControladorBot::estaNoAlcance(Monstro* bot, Jogador* alvo, int alcancePermi
     return distanciaTotal <= alcancePermitido;
 }
 
-void ControladorBot::moverEmDirecaoAoAlvo(Monstro* bot, Jogador* alvo, MapaGrid* mapa) {
+void ControladorBot::moverEmDirecaoAoAlvo(Monstro* bot, Jogador* alvo, Mapa* mapa) {
     int posX = bot->getPosicaoX();
     int posY = bot->getPosicaoY();
     int alvoX = alvo->getPosicaoX();

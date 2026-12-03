@@ -9,20 +9,25 @@
 #include "Jogador.h"
 #include "Monstro.h"
 
+class Inventario; // Forward declaration do módulo do Integrante 3
+
 class JogoEngine {
 private:
     Mapa* mapaAtual;
-    std::vector<Mapa*> todosMapas; // Para gerenciar troca de salas/passagens
+    std::vector<Mapa*> todosMapas;
     Jogador* jogador;
+    std::unique_ptr<Inventario> inventarioJogador;
     std::vector<std::unique_ptr<Monstro>> monstros;
     GerenciadorLog log;
     bool jogoEmAndamento;
 
     // Métodos auxiliares internos
     void exibirEstadoAtual() const;
-    void processarComandoJogador(const std::string& comando);
+    void processarComandoJogador(const std::string& comandoOriginal);
     void processarMovimentoJogador(int dx, int dy);
     void processarAtaqueJogador();
+    void exibirInventario() const;
+    void processarUsoItem(const std::string& nomeItem);
     void executarTurnoMonstros();
     void tentarInvocarAliado(Monstro* invocador);
     Monstro* buscarMonstroMaisProximo(int& distanciaOut) const;
@@ -30,20 +35,17 @@ private:
 public:
     JogoEngine(Mapa* mapaInicial, Jogador* jogadorInicial,
                std::vector<std::unique_ptr<Monstro>> monstrosIniciais,
-               const std::string& caminhoLog = "relatorio_partida.txt");
+               const std::string& caminhoLog = "relatorio_partida.txt",
+               int capacidadeInventario = 10);
 
-    ~JogoEngine() = default;
+    ~JogoEngine();
 
-    // Loop principal da partida (Modo Interativo)
+    // Acesso ao inventário para o main.cpp / GerenciadorSave adicionar itens iniciais
+    Inventario* getInventario();
+
     void iniciarModoInterativo();
-
-    // Avança o turno (ação dos monstros + verificação de fim de jogo)
     void atualizarTurno();
-
-    // Verifica vitória (todos os monstros derrotados) ou derrota (jogador morreu)
     bool verificarFimDeJogo();
-
-    // Gancho futuro para o sistema de Save/Load combinado com o grupo
     void salvarPartida(const std::string& caminhoSave) const;
 };
 
