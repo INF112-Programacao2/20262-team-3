@@ -17,7 +17,7 @@ private:
     static void estrategiaChefe(Monstro* bot, Jogador* alvo, Mapa* mapa);
 
     // Funções utilitárias de auxílio
-    static bool estaNoAlcance(Monstro* bot, Jogador* alvo);
+    static bool estaNoAlcance(Monstro* bot, Jogador* alvo, int alcancePermitido);
     static void moverEmDirecaoAoAlvo(Monstro* bot, Jogador* alvo, Mapa* mapa);
 };
 
