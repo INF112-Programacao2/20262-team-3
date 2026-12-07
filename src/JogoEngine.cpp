@@ -4,7 +4,10 @@
 #include "FabricaMonstros.h"
 #include "Excecoes.h"
 #include "inventario.h"
+#include "item.h"
 #include "controladorbot.h"
+#include "GerenciadorSave.h"
+
 #include <iostream>
 #include <sstream>
 #include <algorithm>
@@ -51,7 +54,7 @@ void JogoEngine::iniciarModoInterativo() {
 
         if (linhaComando == "SAIR" || linhaComando == "sair") {
             log.registrarEvento("Jogador encerrou a partida manualmente.");
-            salvarPartida("save_partida.txt");
+            salvarPartida("data");
             jogoEmAndamento = false;
             break;
         }
@@ -60,7 +63,6 @@ void JogoEngine::iniciarModoInterativo() {
             processarComandoJogador(linhaComando);
             atualizarTurno();
         } catch (const std::exception& e) {
-            // Erros de comando, movimento ou item inválido não consomem o turno
             log.registrarEvento(std::string("Aviso: ") + e.what());
         }
     }
@@ -97,7 +99,6 @@ void JogoEngine::processarComandoJogador(const std::string& comandoOriginal) {
         throw ComandoInvalidoException("Comando vazio.");
     }
 
-    // Extrai a primeira palavra (acao) e o restante (argumento, ex: nome do item)
     std::istringstream iss(comandoOriginal);
     std::string acao;
     iss >> acao;
@@ -117,13 +118,12 @@ void JogoEngine::processarComandoJogador(const std::string& comandoOriginal) {
         processarAtaqueJogador();
     } else if (acaoUpper == "INVENTARIO" || acaoUpper == "INV") {
         exibirInventario();
-        // Olhar o inventario nao gasta turno: lanca aviso leve ou retorna antes
         throw std::runtime_error("Inventario consultado.");
     } else if (acaoUpper == "USAR") {
         std::string nomeItem;
         std::getline(iss >> std::ws, nomeItem);
         if (nomeItem.empty()) {
-            throw ComandoInvalidoException("Informe o nome do item. Ex: USAR Pocao");
+            throw ComandoInvalidoException("Informe o nome do item. Ex: USAR Pocao de Vida");
         }
         processarUsoItem(nomeItem);
     } else {
@@ -161,11 +161,9 @@ void JogoEngine::processarUsoItem(const std::string& nomeItem) {
         throw std::logic_error("Item '" + nomeItem + "' nao encontrado no inventario.");
     }
 
-    // Contrato do item.h (Integrante 3): cada subclasse aplica seu efeito no Jogador
     alvo->usar(jogador);
     log.registrarEvento(jogador->getNome() + " usou/equipou: " + alvo->getNome() + ".");
 
-    // Se for consumivel (Pocao), remove do inventario apos o uso
     if (dynamic_cast<Pocao*>(alvo) != nullptr) {
         inventarioJogador->removerItem(alvo);
     }
@@ -258,45 +256,21 @@ void JogoEngine::executarTurnoMonstros() {
             continue;
         }
 
-        // Contrato do Cultista.h
         m->passarTurno();
         if (m->querInvocar()) {
             tentarInvocarAliado(m);
             continue;
         }
 
-        // Quando o Integrante 3 atualizar MapaGrid -> Mapa no ControladorBot,
-        // esta parte chamara: ControladorBot::executarTurno(m, jogador, mapaAtual);
         int vidaAntes = jogador->getVida();
 
-        if (Combate::alvoAoAlcance(*m, *jogador, m->getAlcance())) {
-            std::vector<Entidade*> alvosPossiveis = { jogador };
-            ResultadoArea resArea = Combate::executarAtaqueDeMonstro(*m, *jogador, alvosPossiveis);
-
-            for (const auto& atingido : resArea.atingidos) {
-                if (atingido.alvo == jogador) {
-                    log.registrarEvento(m->getNome() + " (" + m->tipo() + ") atacou " +
-                                        jogador->getNome() + " causando " +
-                                        std::to_string(atingido.resultado.danoCausado) + " de dano!");
-                }
-            }
-        } else {
-            Posicao::Dados pMonstro = m->getPosicao().obterPosicao();
-            Posicao::Dados pJogador = jogador->getPosicao().obterPosicao();
-
-            int dx = (pJogador.x > pMonstro.x) ? 1 : (pJogador.x < pMonstro.x ? -1 : 0);
-            int dy = (pJogador.y > pMonstro.y) ? 1 : (pJogador.y < pMonstro.y ? -1 : 0);
-
-            if (dx != 0 && m->getPosicao().movimentar(dx, 0, 0)) {
-                log.registrarEvento(m->getNome() + " aproximou-se do jogador.");
-            } else if (dy != 0 && m->getPosicao().movimentar(0, dy, 0)) {
-                log.registrarEvento(m->getNome() + " aproximou-se do jogador.");
-            }
-        }
+        ControladorBot::executarTurno(m, jogador, mapaAtual);
 
         int danoSofridoNoTurno = vidaAntes - jogador->getVida();
         if (danoSofridoNoTurno > 0) {
             log.adicionarDanoSofrido(danoSofridoNoTurno);
+            log.registrarEvento(m->getNome() + " (" + m->tipo() + ") causou " +
+                                std::to_string(danoSofridoNoTurno) + " de dano a " + jogador->getNome() + "!");
         }
 
         if (!jogador->estaViva()) {
@@ -352,6 +326,13 @@ bool JogoEngine::verificarFimDeJogo() {
     return false;
 }
 
-void JogoEngine::salvarPartida(const std::string& caminhoSave) const {
-    std::cout << "[Save] Estrutura pronta para salvar estado em: " << caminhoSave << std::endl;
+void JogoEngine::salvarPartida(const std::string& pastaSaves) const {
+    try {
+        std::string arquivoCriado = GerenciadorSave::salvarPartida(
+            *jogador, mapaAtual, *inventarioJogador, pastaSaves
+        );
+        std::cout << "[Save] Partida salva automaticamente em: " << arquivoCriado << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "[Erro ao salvar] " << e.what() << "\n";
+    }
 }
