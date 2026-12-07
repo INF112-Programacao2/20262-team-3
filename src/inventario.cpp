@@ -1,11 +1,16 @@
 #include "inventario.h"
-#include <iostream>
 #include <algorithm>
+#include <cstddef>
+#include <stdexcept>
 
-Inventario::Inventario(size_t capacidade) : capacidadeMaxima(capacidade) {}
+Inventario::Inventario(int capacidade) : capacidadeMaxima(capacidade) {
+    if (capacidade < 0) {
+        throw std::invalid_argument("Capacidade de inventario negativa");
+    }
+}
 
 bool Inventario::adicionarItem(std::unique_ptr<Item> item) {
-    if (itens.size() < capacidadeMaxima) {
+    if (item && temEspaco()) {
         itens.push_back(std::move(item)); // Transfere a propriedade para o vetor
         return true;
     }
@@ -25,7 +30,6 @@ void Inventario::removerItem(Item* itemRawPtr) {
 
 void Inventario::aplicarModificador() {
     for (const auto& item : itens) {
-        (void)item; // Silencia o aviso até que a lógica de bônus seja ativada
         // Lógica de bônus, ex: jogador->aumentarAtaque(item->getModificadorAtaque());
     }
 }
@@ -36,4 +40,9 @@ std::vector<Item*> Inventario::getItens() const {
         rawPointers.push_back(item.get());
     }
     return rawPointers;
+}
+
+bool Inventario::temEspaco() const {
+    return capacidadeMaxima > 0 &&
+           itens.size() < static_cast<std::size_t>(capacidadeMaxima);
 }
