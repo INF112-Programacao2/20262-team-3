@@ -2,7 +2,7 @@
 #include <iostream>
 #include <algorithm>
 
-Inventario::Inventario(int capacidade) : capacidadeMaxima(capacidade) {}
+Inventario::Inventario(size_t capacidade) : capacidadeMaxima(capacidade) {}
 
 bool Inventario::adicionarItem(std::unique_ptr<Item> item) {
     if (itens.size() < capacidadeMaxima) {
@@ -25,6 +25,7 @@ void Inventario::removerItem(Item* itemRawPtr) {
 
 void Inventario::aplicarModificador() {
     for (const auto& item : itens) {
+        (void)item; // Silencia o aviso até que a lógica de bônus seja ativada
         // Lógica de bônus, ex: jogador->aumentarAtaque(item->getModificadorAtaque());
     }
 }
