@@ -1,0 +1,9 @@
+NOME: Arthur
+SALA: 1
+POSICAO: 2 2 0
+VIDA: 90
+BONUS_ATQ: 0
+BONUS_DEF: 0
+ITEM_POCAO: 30 Pocao de Vida
+ITEM_ARMA: 5 Espada Longa
+ITEM_ESCUDO: 3 Escudo de Madeira

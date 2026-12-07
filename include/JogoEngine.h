@@ -8,8 +8,7 @@
 #include "mapa.h"
 #include "Jogador.h"
 #include "Monstro.h"
-
-class Inventario; // Forward declaration do módulo do Integrante 3
+#include "inventario.h"
 
 class JogoEngine {
 private:
@@ -35,18 +34,19 @@ private:
 public:
     JogoEngine(Mapa* mapaInicial, Jogador* jogadorInicial,
                std::vector<std::unique_ptr<Monstro>> monstrosIniciais,
-               const std::string& caminhoLog = "relatorio_partida.txt",
+               const std::string& caminhoLog = "data/relatorio_partida.txt",
                int capacidadeInventario = 10);
 
     ~JogoEngine();
 
-    // Acesso ao inventário para o main.cpp / GerenciadorSave adicionar itens iniciais
+    // Getters e Setters para integração com main.cpp e GerenciadorSave
     Inventario* getInventario();
+    void definirMapaAtual(Mapa* novoMapa) { mapaAtual = novoMapa; }
 
     void iniciarModoInterativo();
     void atualizarTurno();
     bool verificarFimDeJogo();
-    void salvarPartida(const std::string& caminhoSave) const;
+    void salvarPartida(const std::string& pastaSaves = "data") const;
 };
 
 #endif

@@ -1,6 +1,7 @@
 #ifndef INVENTARIO_H
 #define INVENTARIO_H
 
+#include <cstddef>
 #include <vector>
 #include <memory>
 #include "item.h"
@@ -8,10 +9,10 @@
 class Inventario {
 private:
     std::vector<std::unique_ptr<Item>> itens;
-    int capacidadeMaxima;
+    size_t capacidadeMaxima;
 
 public:
-    Inventario(int capacidade);
+    Inventario(size_t capacidade);
     ~Inventario() = default; 
     bool adicionarItem(std::unique_ptr<Item> item);
     void removerItem(Item* itemRawPtr);
