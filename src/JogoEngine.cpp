@@ -10,8 +10,10 @@
 
 #include <iostream>
 #include <sstream>
+#include <iomanip>
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 
 JogoEngine::JogoEngine(Mapa* mapaInicial, Jogador* jogadorInicial,
                        std::vector<std::unique_ptr<Monstro>> monstrosIniciais,
@@ -40,8 +42,11 @@ void JogoEngine::iniciarModoInterativo() {
         return;
     }
 
+    auto inicioPartida = std::chrono::steady_clock::now();
+
     jogoEmAndamento = true;
-    log.registrarEvento("Partida iniciada no mapa: " + std::string(mapaAtual->obterNome()));
+    log.registrarEvento("Partida iniciada por " + jogador->getNome() +
+                        " no mapa: " + std::string(mapaAtual->obterNome()));
 
     std::string linhaComando;
     while (jogoEmAndamento && !verificarFimDeJogo()) {
@@ -67,6 +72,20 @@ void JogoEngine::iniciarModoInterativo() {
         }
     }
 
+    auto fimPartida = std::chrono::steady_clock::now();
+    std::chrono::duration<double> duracao = fimPartida - inicioPartida;
+    double segundosTotais = duracao.count();
+
+    int minutos = static_cast<int>(segundosTotais) / 60;
+    double segundosRestantes = segundosTotais - (minutos * 60);
+
+    std::ostringstream ossTempo;
+    ossTempo << std::fixed << std::setprecision(2)
+             << "Tempo total de execucao (Speedrun): "
+             << minutos << "m " << segundosRestantes << "s ("
+             << segundosTotais << "s)";
+
+    log.registrarEvento(ossTempo.str());
     log.gerarRelatorioFinal();
 }
 
