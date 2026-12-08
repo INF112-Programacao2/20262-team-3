@@ -17,3 +17,6 @@ Thumbs.db
 
 build/
 jogo_rpg
+
+data/*.txt
+!data/.gitkeep

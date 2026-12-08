@@ -84,9 +84,14 @@ Mapa* GerenciadorSave::carregarPartida(const std::string& caminhoArquivo,
                                        Jogador& jogador,
                                        const std::vector<Mapa*>& mapasDisponiveis,
                                        Inventario& inventario) {
-    std::ifstream arquivo(caminhoArquivo);
+    std::string caminhoResolvido = caminhoArquivo;
+    if (!fs::exists(caminhoResolvido) && fs::exists("data/" + caminhoArquivo)) {
+        caminhoResolvido = "data/" + caminhoArquivo;
+    }
+
+    std::ifstream arquivo(caminhoResolvido);
     if (!arquivo.is_open()) {
-        throw ArquivoNaoEncontradoException(caminhoArquivo);
+        throw ArquivoNaoEncontradoException(caminhoResolvido);
     }
 
     int idMapa = 1;

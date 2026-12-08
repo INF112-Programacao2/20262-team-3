@@ -8,7 +8,8 @@
 #include "mapa.h"
 #include "Jogador.h"
 #include "Monstro.h"
-#include "inventario.h"
+
+class Inventario; // Forward declaration do módulo do Integrante 3
 
 class JogoEngine {
 private:
@@ -19,6 +20,7 @@ private:
     std::vector<std::unique_ptr<Monstro>> monstros;
     GerenciadorLog log;
     bool jogoEmAndamento;
+    bool jogadorEntrouEmCelula;
 
     // Métodos auxiliares internos
     void exibirEstadoAtual() const;
@@ -27,6 +29,8 @@ private:
     void processarAtaqueJogador();
     void exibirInventario() const;
     void processarUsoItem(const std::string& nomeItem);
+    void processarAberturaBau();
+    void processarArmadilhas();
     void executarTurnoMonstros();
     void tentarInvocarAliado(Monstro* invocador);
     Monstro* buscarMonstroMaisProximo(int& distanciaOut) const;
@@ -34,19 +38,18 @@ private:
 public:
     JogoEngine(Mapa* mapaInicial, Jogador* jogadorInicial,
                std::vector<std::unique_ptr<Monstro>> monstrosIniciais,
-               const std::string& caminhoLog = "data/relatorio_partida.txt",
+               const std::string& caminhoLog = "relatorio_partida.txt",
                int capacidadeInventario = 10);
 
     ~JogoEngine();
 
-    // Getters e Setters para integração com main.cpp e GerenciadorSave
+    // Acesso ao inventário para o main.cpp / GerenciadorSave adicionar itens iniciais
     Inventario* getInventario();
-    void definirMapaAtual(Mapa* novoMapa) { mapaAtual = novoMapa; }
 
     void iniciarModoInterativo();
     void atualizarTurno();
     bool verificarFimDeJogo();
-    void salvarPartida(const std::string& pastaSaves = "data") const;
+    void salvarPartida(const std::string& caminhoSave) const;
 };
 
 #endif

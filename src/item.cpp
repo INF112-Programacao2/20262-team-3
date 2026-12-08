@@ -14,7 +14,6 @@ Pocao::Pocao(std::string n, int cura, bool percentual) {
 }
 
 void Pocao::usar(Jogador* heroi) {
-    (void)heroi; // Silencia o aviso enquanto as chamadas ao ponteiro estão comentadas
     std::cout << "Usando poção: " << nome << "...\n";
     
     if (eCuraPercentual) {
@@ -46,7 +45,6 @@ Arma::Arma(std::string n, int dano, float critico) {
 }
 
 void Arma::usar(Jogador* heroi) {
-    (void)heroi; // Silencia o aviso enquanto a chamada ao ponteiro está comentada
     std::cout << "Equipando arma: " << nome << " (+ " << danoBonus << " de Ataque)\n";
     // Quando equipada, a arma deve somar seu dano ao ataque do jogador
     // heroi->adicionarModificadorAtaque(danoBonus);
@@ -70,7 +68,6 @@ Escudo::Escudo(std::string n, int reducao, int durabilidade) {
 }
 
 void Escudo::usar(Jogador* heroi) {
-    (void)heroi; // Silencia o aviso enquanto a chamada ao ponteiro está comentada
     std::cout << "Equipando escudo: " << nome << " (+ " << reducaoDano << " de Defesa)\n";
     // heroi->adicionarModificadorDefesa(reducaoDano);
 }
