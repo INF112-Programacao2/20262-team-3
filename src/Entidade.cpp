@@ -18,12 +18,20 @@ int Entidade::receberDano(int danoBruto) {
         throw std::logic_error(nome + " ja foi derrotado");
     int dano = std::min(vida, std::max(1, danoBruto - calcularDefesa()));
     vida -= dano;
+    if (!estaViva()) {
+        posicao.liberarCelula();
+    }
     return dano;
 }
 
 void Entidade::curar(int quantidade) {
     if (quantidade < 0) throw std::invalid_argument("Cura negativa");
-    vida = std::min(vidaMaxima, vida + quantidade);
+    const int novaVida = static_cast<int>(std::min<long long>(
+        vidaMaxima, static_cast<long long>(vida) + quantidade));
+    if (vida == 0 && novaVida > 0 && !posicao.ocuparCelula()) {
+        throw std::logic_error("Nao e possivel reviver em uma celula ocupada");
+    }
+    vida = novaVida;
 }
 
 bool Entidade::estaViva() const { return vida > 0; }

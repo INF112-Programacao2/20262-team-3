@@ -17,8 +17,11 @@ public:
     Posicao(const Posicao&) = delete;
     Posicao& operator=(const Posicao&) = delete;
 
-    bool movimentar(int deltaX, int deltaY, int deltaZ);
+    bool movimentar(int deltaX, int deltaY, int deltaZ,
+                    bool ativarPassagem = true);
     bool definirMapa(Mapa* novoMapa, int x, int y, int z);
+    bool ocuparCelula();
+    void liberarCelula();
     Dados obterPosicao() const;
 
 private:

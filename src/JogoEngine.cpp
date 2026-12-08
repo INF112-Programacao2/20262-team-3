@@ -4,16 +4,36 @@
 #include "FabricaMonstros.h"
 #include "Excecoes.h"
 #include "inventario.h"
-#include "item.h"
 #include "controladorbot.h"
-#include "GerenciadorSave.h"
-
 #include <iostream>
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
 #include <cctype>
-#include <chrono>
+#include <cstdlib>
+
+namespace {
+
+const char* nomeArmadilha(TipoArmadilha tipo) {
+    switch (tipo) {
+        case TipoArmadilha::BuracoFolhas: return "Buraco com folhas";
+        case TipoArmadilha::AtiradorFlechas: return "Atirador de flechas";
+        case TipoArmadilha::PilarSombrio: return "Pilar sombrio";
+    }
+    return "Armadilha desconhecida";
+}
+
+const char* nomeDirecao(DirecaoArmadilha direcao) {
+    switch (direcao) {
+        case DirecaoArmadilha::Norte: return "Norte";
+        case DirecaoArmadilha::Leste: return "Leste";
+        case DirecaoArmadilha::Sul: return "Sul";
+        case DirecaoArmadilha::Oeste: return "Oeste";
+    }
+    return "Desconhecida";
+}
+
+}  // namespace
 
 JogoEngine::JogoEngine(Mapa* mapaInicial, Jogador* jogadorInicial,
                        std::vector<std::unique_ptr<Monstro>> monstrosIniciais,
@@ -24,7 +44,8 @@ JogoEngine::JogoEngine(Mapa* mapaInicial, Jogador* jogadorInicial,
       inventarioJogador(std::make_unique<Inventario>(capacidadeInventario)),
       monstros(std::move(monstrosIniciais)),
       log(caminhoLog),
-      jogoEmAndamento(false) {
+      jogoEmAndamento(false),
+      jogadorEntrouEmCelula(false) {
     if (mapaAtual != nullptr) {
         todosMapas.push_back(mapaAtual);
     }
@@ -52,14 +73,14 @@ void JogoEngine::iniciarModoInterativo() {
     while (jogoEmAndamento && !verificarFimDeJogo()) {
         exibirEstadoAtual();
 
-        std::cout << "\nComandos: [W/A/S/D] Mover | [ATACAR] Atacar | [INVENTARIO] Ver Itens | [USAR <nome>] Usar/Equipar | [SAIR] Salvar e Sair\n> ";
+        std::cout << "\nComandos: [W/A/S/D] Mover | [ATACAR] Atacar | [ABRIR] Baú adjacente | [INVENTARIO] Ver Itens | [USAR <nome>] Usar/Equipar | [SAIR] Salvar e Sair\n> ";
         if (!std::getline(std::cin, linhaComando)) {
             break;
         }
 
         if (linhaComando == "SAIR" || linhaComando == "sair") {
             log.registrarEvento("Jogador encerrou a partida manualmente.");
-            salvarPartida("data");
+            salvarPartida("save_partida.txt");
             jogoEmAndamento = false;
             break;
         }
@@ -68,6 +89,7 @@ void JogoEngine::iniciarModoInterativo() {
             processarComandoJogador(linhaComando);
             atualizarTurno();
         } catch (const std::exception& e) {
+            // Erros de comando, movimento ou item inválido não consomem o turno
             log.registrarEvento(std::string("Aviso: ") + e.what());
         }
     }
@@ -93,21 +115,88 @@ void JogoEngine::exibirEstadoAtual() const {
     Posicao::Dados pos = jogador->getPosicao().obterPosicao();
     std::cout << "\n----------------------------------------\n";
     std::cout << "Mapa: " << (pos.mapa ? pos.mapa->obterNome() : "Desconhecido")
+              << (pos.mapa ? " (" + std::to_string(pos.mapa->obterId()) + ")" : "")
               << " | Posicao: (" << pos.x << ", " << pos.y << ", " << pos.z << ")\n";
     std::cout << "Heroi: " << jogador->getNome()
               << " | HP: " << jogador->getVida() << "/" << jogador->getVidaMaxima()
               << " | ATQ: " << jogador->calcularAtaque()
               << " | DEF: " << jogador->calcularDefesa() << "\n";
 
+    if (pos.mapa != nullptr) {
+        std::vector<std::string> terreno(
+            static_cast<std::size_t>(pos.mapa->obterAltura()),
+            std::string(static_cast<std::size_t>(pos.mapa->obterLargura()), '.'));
+        for (int y = 0; y < pos.mapa->obterAltura(); ++y) {
+            for (int x = 0; x < pos.mapa->obterLargura(); ++x) {
+                if (pos.mapa->verificarColisao(x, y)) terreno[y][x] = '#';
+                Mapa::Passagem passagem;
+                if (pos.mapa->verificarPassagens(x, y, passagem) &&
+                    passagem.mapaDestino != nullptr) {
+                    terreno[y][x] = '>';
+                }
+            }
+        }
+        for (const Mapa::LocalizacaoBau& bau : pos.mapa->bausFechados()) {
+            terreno[bau.y][bau.x] = 'B';
+        }
+        for (const Mapa::Armadilha& armadilha : pos.mapa->armadilhasVisiveis()) {
+            const char simbolo = armadilha.tipo == TipoArmadilha::AtiradorFlechas
+                                     ? 'A'
+                                     : (armadilha.tipo == TipoArmadilha::PilarSombrio
+                                            ? 'P' : '^');
+            terreno[armadilha.y][armadilha.x] = simbolo;
+        }
+        for (const auto& monstro : monstros) {
+            if (monstro && monstro->estaViva()) {
+                const Posicao::Dados posMonstro =
+                    monstro->getPosicao().obterPosicao();
+                if (posMonstro.mapa == pos.mapa) {
+                    terreno[posMonstro.y][posMonstro.x] = 'M';
+                }
+            }
+        }
+        terreno[pos.y][pos.x] = '@';
+
+        std::cout << "Terreno (@ voce, M inimigo, # obstaculo, B bau, "
+                     "A flecha, P pilar, ^ buraco revelado, > proxima area)\n";
+        std::cout << "  ";
+        for (int x = 0; x < pos.mapa->obterLargura(); ++x) {
+            std::cout << x % 10;
+        }
+        std::cout << "\n";
+        for (int y = 0; y < pos.mapa->obterAltura(); ++y) {
+            std::cout << y % 10 << " " << terreno[y] << "\n";
+        }
+    }
+
     std::cout << "Inimigos vivos na area:\n";
     for (const auto& m : monstros) {
         if (m && m->estaViva()) {
             Posicao::Dados mPos = m->getPosicao().obterPosicao();
+            if (mPos.mapa != pos.mapa) continue;
             int dist = Combate::distancia(*jogador, *m);
             std::cout << " - [" << m->tipo() << "] " << m->getNome()
                       << " | HP: " << m->getVida() << "/" << m->getVidaMaxima()
                       << " | Pos: (" << mPos.x << "," << mPos.y << ")"
                       << " | Dist: " << dist << "\n";
+        }
+    }
+    if (pos.mapa != nullptr) {
+        for (const Mapa::LocalizacaoBau& bau : pos.mapa->bausFechados()) {
+            std::cout << "Bau com item em (" << bau.x << "," << bau.y
+                      << ") - abra de uma celula adjacente\n";
+        }
+        for (const Mapa::Armadilha& armadilha : pos.mapa->armadilhasVisiveis()) {
+            std::cout << nomeArmadilha(armadilha.tipo) << " em ("
+                      << armadilha.x << "," << armadilha.y;
+            if (armadilha.tipo == TipoArmadilha::AtiradorFlechas) {
+                std::cout << "), direcao: " << nomeDirecao(armadilha.direcao);
+            } else if (armadilha.tipo == TipoArmadilha::PilarSombrio) {
+                std::cout << "), alcance: " << armadilha.alcance;
+            } else {
+                std::cout << ")";
+            }
+            std::cout << "\n";
         }
     }
     std::cout << "----------------------------------------\n";
@@ -118,6 +207,7 @@ void JogoEngine::processarComandoJogador(const std::string& comandoOriginal) {
         throw ComandoInvalidoException("Comando vazio.");
     }
 
+    // Extrai a primeira palavra (acao) e o restante (argumento, ex: nome do item)
     std::istringstream iss(comandoOriginal);
     std::string acao;
     iss >> acao;
@@ -135,14 +225,17 @@ void JogoEngine::processarComandoJogador(const std::string& comandoOriginal) {
         processarMovimentoJogador(1, 0);
     } else if (acaoUpper == "ATACAR") {
         processarAtaqueJogador();
+    } else if (acaoUpper == "ABRIR" || acaoUpper == "SAQUEAR") {
+        processarAberturaBau();
     } else if (acaoUpper == "INVENTARIO" || acaoUpper == "INV") {
         exibirInventario();
+        // Olhar o inventario nao gasta turno: lanca aviso leve ou retorna antes
         throw std::runtime_error("Inventario consultado.");
     } else if (acaoUpper == "USAR") {
         std::string nomeItem;
         std::getline(iss >> std::ws, nomeItem);
         if (nomeItem.empty()) {
-            throw ComandoInvalidoException("Informe o nome do item. Ex: USAR Pocao de Vida");
+            throw ComandoInvalidoException("Informe o nome do item. Ex: USAR Pocao");
         }
         processarUsoItem(nomeItem);
     } else {
@@ -180,36 +273,76 @@ void JogoEngine::processarUsoItem(const std::string& nomeItem) {
         throw std::logic_error("Item '" + nomeItem + "' nao encontrado no inventario.");
     }
 
+    // Contrato do item.h (Integrante 3): cada subclasse aplica seu efeito no Jogador
     alvo->usar(jogador);
     log.registrarEvento(jogador->getNome() + " usou/equipou: " + alvo->getNome() + ".");
 
+    // Se for consumivel (Pocao), remove do inventario apos o uso
     if (dynamic_cast<Pocao*>(alvo) != nullptr) {
         inventarioJogador->removerItem(alvo);
     }
 }
 
+void JogoEngine::processarAberturaBau() {
+    const Posicao::Dados pos = jogador->getPosicao().obterPosicao();
+    if (pos.mapa == nullptr || !pos.mapa->possuiBauAdjacente(pos.x, pos.y)) {
+        throw std::logic_error("Nao ha bau fechado ao alcance.");
+    }
+    if (!inventarioJogador->temEspaco()) {
+        throw std::logic_error("Inventario cheio; o bau continua fechado.");
+    }
+
+    std::unique_ptr<Item> item = pos.mapa->abrirBauAdjacente(pos.x, pos.y);
+    if (!item) {
+        throw std::logic_error("Nao foi possivel retirar o item do bau.");
+    }
+    const std::string nomeItem = item->getNome();
+    if (!inventarioJogador->adicionarItem(std::move(item))) {
+        throw std::logic_error("Inventario cheio; o item nao foi coletado.");
+    }
+
+    log.incrementarItensColetados();
+    log.registrarEvento(jogador->getNome() + " abriu um bau e coletou: " +
+                        nomeItem + ".");
+}
+
 void JogoEngine::processarMovimentoJogador(int dx, int dy) {
+    const Posicao::Dados posicaoAnterior = jogador->getPosicao().obterPosicao();
+    Mapa* mapaAnterior = posicaoAnterior.mapa;
+    Mapa::Passagem passagem;
+    if (mapaAnterior != nullptr &&
+        mapaAnterior->verificarPassagens(posicaoAnterior.x + dx,
+                                         posicaoAnterior.y + dy, passagem) &&
+        passagem.mapaDestino != nullptr &&
+        passagem.mapaDestino->obterId() > mapaAnterior->obterId()) {
+        for (const auto& monstro : monstros) {
+            if (monstro && monstro->estaViva() &&
+                monstro->getPosicao().obterPosicao().mapa == mapaAnterior) {
+                throw std::logic_error(
+                    "Derrote os inimigos deste mapa antes de avancar.");
+            }
+        }
+    }
+
     bool moveu = jogador->getPosicao().movimentar(dx, dy, 0);
     if (!moveu) {
         throw ForaDosLimitesException("Caminho bloqueado por obstaculo ou outra entidade.");
     }
 
     Posicao::Dados novaPos = jogador->getPosicao().obterPosicao();
+    mapaAtual = novaPos.mapa;
     log.registrarEvento(jogador->getNome() + " moveu-se para (" +
                         std::to_string(novaPos.x) + ", " + std::to_string(novaPos.y) + ").");
 
-    Mapa::Passagem passagem;
-    if (novaPos.mapa && novaPos.mapa->verificarPassagens(novaPos.x, novaPos.y, passagem)) {
-        if (passagem.mapaDestino != nullptr) {
-            jogador->getPosicao().definirMapa(passagem.mapaDestino,
-                                              passagem.destinoX,
-                                              passagem.destinoY,
-                                              passagem.destinoZ);
-            mapaAtual = passagem.mapaDestino;
-            log.registrarEvento(jogador->getNome() + " atravessou passagem para: " +
-                                std::string(mapaAtual->obterNome()));
+    if (novaPos.mapa != mapaAnterior && novaPos.mapa != nullptr) {
+        log.registrarEvento(jogador->getNome() + " atravessou passagem para: " +
+                            std::string(novaPos.mapa->obterNome()));
+        if (std::find(todosMapas.begin(), todosMapas.end(), novaPos.mapa) ==
+            todosMapas.end()) {
+            todosMapas.push_back(novaPos.mapa);
         }
     }
+    jogadorEntrouEmCelula = true;
 }
 
 void JogoEngine::processarAtaqueJogador() {
@@ -257,8 +390,36 @@ void JogoEngine::atualizarTurno() {
     }
 
     log.incrementarTurnos();
+    processarArmadilhas();
+    jogadorEntrouEmCelula = false;
+    if (verificarFimDeJogo()) {
+        return;
+    }
     executarTurnoMonstros();
     verificarFimDeJogo();
+}
+
+void JogoEngine::processarArmadilhas() {
+    if (jogador == nullptr || !jogador->estaViva()) return;
+
+    const Posicao::Dados pos = jogador->getPosicao().obterPosicao();
+    if (pos.mapa == nullptr) return;
+
+    const std::vector<Mapa::ResultadoArmadilha> resultados =
+        pos.mapa->ativarArmadilhas(pos.x, pos.y, jogadorEntrouEmCelula);
+    for (const Mapa::ResultadoArmadilha& resultado : resultados) {
+        const int dano = jogador->receberDano(resultado.dano);
+        log.adicionarDanoSofrido(dano);
+        if (resultado.reveladaAgora) {
+            log.registrarEvento("O chao cedeu: o buraco com folhas foi revelado e causou " +
+                                std::to_string(dano) + " de dano.");
+        } else {
+            log.registrarEvento(std::string(nomeArmadilha(resultado.tipo)) +
+                                " atingiu " + jogador->getNome() + " causando " +
+                                std::to_string(dano) + " de dano.");
+        }
+        if (!jogador->estaViva()) break;
+    }
 }
 
 void JogoEngine::executarTurnoMonstros() {
@@ -275,21 +436,55 @@ void JogoEngine::executarTurnoMonstros() {
             continue;
         }
 
+        // Contrato do Cultista.h
         m->passarTurno();
         if (m->querInvocar()) {
             tentarInvocarAliado(m);
             continue;
         }
 
+        // Quando o Integrante 3 atualizar MapaGrid -> Mapa no ControladorBot,
+        // esta parte chamara: ControladorBot::executarTurno(m, jogador, mapaAtual);
         int vidaAntes = jogador->getVida();
 
-        ControladorBot::executarTurno(m, jogador, mapaAtual);
+        if (Combate::alvoAoAlcance(*m, *jogador, m->getAlcance())) {
+            std::vector<Entidade*> alvosPossiveis = { jogador };
+            ResultadoArea resArea = Combate::executarAtaqueDeMonstro(*m, *jogador, alvosPossiveis);
+
+            for (const auto& atingido : resArea.atingidos) {
+                if (atingido.alvo == jogador) {
+                    log.registrarEvento(m->getNome() + " (" + m->tipo() + ") atacou " +
+                                        jogador->getNome() + " causando " +
+                                        std::to_string(atingido.resultado.danoCausado) + " de dano!");
+                }
+            }
+        } else {
+            Posicao::Dados pMonstro = m->getPosicao().obterPosicao();
+            Posicao::Dados pJogador = jogador->getPosicao().obterPosicao();
+
+            int dx = (pJogador.x > pMonstro.x) ? 1 : (pJogador.x < pMonstro.x ? -1 : 0);
+            int dy = (pJogador.y > pMonstro.y) ? 1 : (pJogador.y < pMonstro.y ? -1 : 0);
+
+            Mapa* mapaMonstro = pMonstro.mapa;
+            bool moveu = false;
+            if (dx != 0 &&
+                (mapaMonstro == nullptr ||
+                 !mapaMonstro->possuiBuracoFolhas(pMonstro.x + dx, pMonstro.y))) {
+                moveu = m->getPosicao().movimentar(dx, 0, 0, false);
+            }
+            if (!moveu && dy != 0 &&
+                (mapaMonstro == nullptr ||
+                 !mapaMonstro->possuiBuracoFolhas(pMonstro.x, pMonstro.y + dy))) {
+                moveu = m->getPosicao().movimentar(0, dy, 0, false);
+            }
+            if (moveu) {
+                log.registrarEvento(m->getNome() + " aproximou-se do jogador.");
+            }
+        }
 
         int danoSofridoNoTurno = vidaAntes - jogador->getVida();
         if (danoSofridoNoTurno > 0) {
             log.adicionarDanoSofrido(danoSofridoNoTurno);
-            log.registrarEvento(m->getNome() + " (" + m->tipo() + ") causou " +
-                                std::to_string(danoSofridoNoTurno) + " de dano a " + jogador->getNome() + "!");
         }
 
         if (!jogador->estaViva()) {
@@ -345,13 +540,6 @@ bool JogoEngine::verificarFimDeJogo() {
     return false;
 }
 
-void JogoEngine::salvarPartida(const std::string& pastaSaves) const {
-    try {
-        std::string arquivoCriado = GerenciadorSave::salvarPartida(
-            *jogador, mapaAtual, *inventarioJogador, pastaSaves
-        );
-        std::cout << "[Save] Partida salva automaticamente em: " << arquivoCriado << "\n";
-    } catch (const std::exception& e) {
-        std::cerr << "[Erro ao salvar] " << e.what() << "\n";
-    }
+void JogoEngine::salvarPartida(const std::string& caminhoSave) const {
+    std::cout << "[Save] Estrutura pronta para salvar estado em: " << caminhoSave << std::endl;
 }

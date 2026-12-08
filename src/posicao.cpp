@@ -1,6 +1,7 @@
 #include "posicao.h"
 
 #include <iostream>
+#include <stdexcept>
 
 static long long valorAbsoluto(long long valor) {
     return valor < 0 ? -valor : valor;
@@ -11,21 +12,34 @@ Posicao::Posicao(Mapa* mapa, int x, int y, int z)
     if (mapaAtual != nullptr) {
         indiceEntidadeMapa = mapaAtual->registrarEntidade(x, y, z);
         if (indiceEntidadeMapa < 0) {
-            mapaAtual = nullptr;
+            throw std::runtime_error("Posicao inicial ocupada ou bloqueada");
         }
     }
 }
 
 Posicao::~Posicao() {
+    liberarCelula();
+}
+
+void Posicao::liberarCelula() {
     if (mapaAtual != nullptr) {
         mapaAtual->removerEntidade(indiceEntidadeMapa);
+        indiceEntidadeMapa = -1;
     }
 }
 
-bool Posicao::movimentar(int deltaX, int deltaY, int deltaZ) {
+bool Posicao::ocuparCelula() {
+    if (mapaAtual == nullptr || indiceEntidadeMapa >= 0) return true;
+    indiceEntidadeMapa = mapaAtual->registrarEntidade(x, y, z);
+    return indiceEntidadeMapa >= 0;
+}
+
+bool Posicao::movimentar(int deltaX, int deltaY, int deltaZ,
+                         bool ativarPassagem) {
     if (deltaX == 0 && deltaY == 0 && deltaZ == 0) {
         Mapa::Passagem passagemAtiva;
-        if (mapaAtual != nullptr && mapaAtual->verificarPassagens(x, y, passagemAtiva) &&
+        if (ativarPassagem && mapaAtual != nullptr &&
+            mapaAtual->verificarPassagens(x, y, passagemAtiva) &&
             passagemAtiva.mapaDestino != nullptr) {
             if (!definirMapa(passagemAtiva.mapaDestino, passagemAtiva.destinoX,
                              passagemAtiva.destinoY, passagemAtiva.destinoZ)) {
@@ -50,6 +64,9 @@ bool Posicao::movimentar(int deltaX, int deltaY, int deltaZ) {
     const long long quantidadePassos =
         (passosX > passosY ? (passosX > passosZ ? passosX : passosZ)
                            : (passosY > passosZ ? passosY : passosZ));
+    int proximoX = x;
+    int proximoY = y;
+    int proximoZ = z;
 
     for (long long passo = 1; passo <= quantidadePassos; ++passo) {
         const long long proximoXLong = origemX + deslocamentoX * passo / quantidadePassos;
@@ -63,38 +80,44 @@ bool Posicao::movimentar(int deltaX, int deltaY, int deltaZ) {
             return false;
         }
 
-        const int proximoX = static_cast<int>(proximoXLong);
-        const int proximoY = static_cast<int>(proximoYLong);
-        const int proximoZ = static_cast<int>(proximoZLong);
-        const bool avancouX = proximoX != x;
-        const bool avancouY = proximoY != y;
+        const int candidatoX = static_cast<int>(proximoXLong);
+        const int candidatoY = static_cast<int>(proximoYLong);
+        const int candidatoZ = static_cast<int>(proximoZLong);
+        const bool avancouX = candidatoX != proximoX;
+        const bool avancouY = candidatoY != proximoY;
         bool colidiuNaDiagonal = false;
 
         if (mapaAtual != nullptr && avancouX && avancouY) {
             colidiuNaDiagonal =
-                mapaAtual->verificarColisao(proximoX, y) ||
-                mapaAtual->verificarColisao(x, proximoY) ||
-                mapaAtual->verificarColisaoEntidade(proximoX, y, z, indiceEntidadeMapa) ||
-                mapaAtual->verificarColisaoEntidade(x, proximoY, z, indiceEntidadeMapa);
+                mapaAtual->verificarColisao(candidatoX, proximoY) ||
+                mapaAtual->verificarColisao(proximoX, candidatoY) ||
+                mapaAtual->verificarColisaoEntidade(candidatoX, proximoY, proximoZ,
+                                                    indiceEntidadeMapa) ||
+                mapaAtual->verificarColisaoEntidade(proximoX, candidatoY, proximoZ,
+                                                    indiceEntidadeMapa);
         }
 
         if (mapaAtual != nullptr &&
-            (colidiuNaDiagonal || mapaAtual->verificarColisao(proximoX, proximoY) ||
-             mapaAtual->verificarColisaoEntidade(proximoX, proximoY, proximoZ,
+            (colidiuNaDiagonal || mapaAtual->verificarColisao(candidatoX, candidatoY) ||
+             mapaAtual->verificarColisaoEntidade(candidatoX, candidatoY, candidatoZ,
                                                  indiceEntidadeMapa))) {
             std::cout << "[Colisao] Movimento bloqueado por obstaculo ou entidade!\n";
             return false;
         }
 
-        x = proximoX;
-        y = proximoY;
-        z = proximoZ;
-        if (mapaAtual != nullptr) {
-            mapaAtual->atualizarEntidade(indiceEntidadeMapa, x, y, z);
+        Mapa::Passagem passagemAtiva;
+        if (!ativarPassagem && mapaAtual != nullptr &&
+            mapaAtual->verificarPassagens(candidatoX, candidatoY, passagemAtiva) &&
+            passagemAtiva.mapaDestino != nullptr) {
+            return false;
         }
 
-        Mapa::Passagem passagemAtiva;
-        if (mapaAtual != nullptr && mapaAtual->verificarPassagens(x, y, passagemAtiva) &&
+        proximoX = candidatoX;
+        proximoY = candidatoY;
+        proximoZ = candidatoZ;
+
+        if (ativarPassagem && mapaAtual != nullptr &&
+            mapaAtual->verificarPassagens(proximoX, proximoY, passagemAtiva) &&
             passagemAtiva.mapaDestino != nullptr) {
             if (!definirMapa(passagemAtiva.mapaDestino, passagemAtiva.destinoX,
                              passagemAtiva.destinoY, passagemAtiva.destinoZ)) {
@@ -107,27 +130,38 @@ bool Posicao::movimentar(int deltaX, int deltaY, int deltaZ) {
         }
     }
 
+    x = proximoX;
+    y = proximoY;
+    z = proximoZ;
+    if (mapaAtual != nullptr) {
+        mapaAtual->atualizarEntidade(indiceEntidadeMapa, x, y, z);
+    }
+
     return true;
 }
 
 bool Posicao::definirMapa(Mapa* novoMapa, int novoX, int novoY, int novoZ) {
-    if (novoMapa != nullptr) {
-        const int indiceIgnorado = novoMapa == mapaAtual ? indiceEntidadeMapa : -1;
-        if (novoMapa->verificarColisao(novoX, novoY) ||
-            novoMapa->verificarColisaoEntidade(novoX, novoY, novoZ, indiceIgnorado)) {
+    if (novoMapa == mapaAtual) {
+        if (novoMapa != nullptr &&
+            (novoMapa->verificarColisao(novoX, novoY) ||
+             novoMapa->verificarColisaoEntidade(novoX, novoY, novoZ,
+                                                indiceEntidadeMapa))) {
             return false;
         }
-    }
-
-    if (novoMapa == mapaAtual) {
         x = novoX;
         y = novoY;
         z = novoZ;
-        if (mapaAtual != nullptr) {
+        if (mapaAtual != nullptr && indiceEntidadeMapa >= 0) {
             mapaAtual->atualizarEntidade(indiceEntidadeMapa, x, y, z);
+        } else if (!ocuparCelula()) {
+            return false;
         }
         return true;
     }
+
+    const int novoIndice =
+        novoMapa != nullptr ? novoMapa->registrarEntidade(novoX, novoY, novoZ) : -1;
+    if (novoMapa != nullptr && novoIndice < 0) return false;
 
     if (mapaAtual != nullptr) {
         mapaAtual->removerEntidade(indiceEntidadeMapa);
@@ -136,7 +170,7 @@ bool Posicao::definirMapa(Mapa* novoMapa, int novoX, int novoY, int novoZ) {
     x = novoX;
     y = novoY;
     z = novoZ;
-    indiceEntidadeMapa = mapaAtual != nullptr ? mapaAtual->registrarEntidade(x, y, z) : -1;
+    indiceEntidadeMapa = novoIndice;
     return true;
 }
 

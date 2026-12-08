@@ -1,5 +1,5 @@
 #include "controladorbot.h"
-#include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <string>
 
@@ -57,17 +57,23 @@ bool ControladorBot::estaNoAlcance(Monstro* bot, Jogador* alvo, int alcancePermi
     Posicao::Dados posBot = bot->getPosicao().obterPosicao();
     Posicao::Dados posAlvo = alvo->getPosicao().obterPosicao();
 
-    int distanciaX = std::abs(posBot.x - posAlvo.x);
-    int distanciaY = std::abs(posBot.y - posAlvo.y);
+    if (posBot.mapa == nullptr || posBot.mapa != posAlvo.mapa) {
+        return false;
+    }
 
-    return (distanciaX + distanciaY) <= alcancePermitido;
+    const long long distanciaX =
+        std::llabs(static_cast<long long>(posBot.x) - posAlvo.x);
+    const long long distanciaY =
+        std::llabs(static_cast<long long>(posBot.y) - posAlvo.y);
+    return distanciaX + distanciaY <= alcancePermitido;
 }
 
 void ControladorBot::moverEmDirecaoAoAlvo(Monstro* bot, Jogador* alvo, Mapa* mapa) {
-    (void)mapa; // A classe Posicao já gere o mapa atual e as colisões
-
     Posicao::Dados posBot = bot->getPosicao().obterPosicao();
     Posicao::Dados posAlvo = alvo->getPosicao().obterPosicao();
+    if (posBot.mapa == nullptr || posBot.mapa != posAlvo.mapa ||
+        (mapa != nullptr && mapa != posBot.mapa)) return;
+    Mapa* mapaDaPosicao = posBot.mapa;
 
     int deltaX = 0;
     int deltaY = 0;
@@ -82,7 +88,25 @@ void ControladorBot::moverEmDirecaoAoAlvo(Monstro* bot, Jogador* alvo, Mapa* map
         deltaY = -1;
     }
 
-    if (bot->getPosicao().movimentar(deltaX, deltaY, 0)) {
+    if (mapaDaPosicao->possuiBuracoFolhas(posBot.x + deltaX, posBot.y + deltaY)) {
+        if (deltaX != 0 && posBot.y != posAlvo.y) {
+            deltaX = 0;
+            deltaY = posAlvo.y > posBot.y ? 1 : -1;
+        } else if (deltaY != 0 && posBot.x != posAlvo.x) {
+            deltaY = 0;
+            deltaX = posAlvo.x > posBot.x ? 1 : -1;
+        } else {
+            std::cout << "O monstro evita um buraco e aguarda.\n";
+            return;
+        }
+    }
+
+    if (mapaDaPosicao->possuiBuracoFolhas(posBot.x + deltaX, posBot.y + deltaY)) {
+        std::cout << "O monstro evita um buraco e aguarda.\n";
+        return;
+    }
+
+    if (bot->getPosicao().movimentar(deltaX, deltaY, 0, false)) {
         Posicao::Dados novaPos = bot->getPosicao().obterPosicao();
         std::cout << "O monstro moveu-se para a posição (" << novaPos.x << ", " << novaPos.y << ").\n";
     } else {

@@ -27,7 +27,7 @@ const DadosInimigo TABELA[] = {
     {TipoInimigo::ArqueiroDoCastelo,  "Arqueiro do Castelo", Bioma::Castelo,  Arquetipo::Arqueiro,   30, 16, 2, 4, 0, false},
     {TipoInimigo::MortoVivo,          "Morto-vivo",          Bioma::Castelo,  Arquetipo::Guerreiro,  35, 11, 2, 1, 0, false},
     {TipoInimigo::Cultista,           "Cultista",            Bioma::Castelo,  Arquetipo::Cultista,   30, 12, 2, 3, 0, false},
-    {TipoInimigo::ArquimagoDoMal,     "Arquimago do Mal",    Bioma::Castelo,  Arquetipo::ChefeMago, 220, 24, 6, 4, 1, false},
+    {TipoInimigo::ArquimagoDoMal,     "Arquimago do Mal",    Bioma::ChefeFinal, Arquetipo::ChefeMago, 220, 24, 6, 4, 1, false},
 };
 
 const int TOTAL = static_cast<int>(sizeof(TABELA) / sizeof(TABELA[0]));
@@ -50,6 +50,20 @@ std::vector<TipoInimigo> FabricaMonstros::doBioma(Bioma bioma) {
 std::unique_ptr<Monstro> FabricaMonstros::criar(TipoInimigo tipo, Mapa* mapa,
                                                 int x, int y, int z) {
     const DadosInimigo& d = dados(tipo);
+    if (mapa != nullptr && mapa->obterBioma() != d.bioma) {
+        throw std::invalid_argument(std::string(d.nome) +
+                                    " nao pertence ao bioma do mapa");
+    }
+    if (mapa != nullptr && mapa->possuiBuracoFolhas(x, y)) {
+        throw std::invalid_argument(std::string(d.nome) +
+                                    " nao pode surgir sobre um buraco");
+    }
+    Mapa::Passagem passagem;
+    if (mapa != nullptr && mapa->verificarPassagens(x, y, passagem) &&
+        passagem.mapaDestino != nullptr) {
+        throw std::invalid_argument(std::string(d.nome) +
+                                    " nao pode surgir sobre uma passagem");
+    }
     std::unique_ptr<Monstro> monstro;
 
     switch (d.arquetipo) {
@@ -73,10 +87,5 @@ std::unique_ptr<Monstro> FabricaMonstros::criar(TipoInimigo tipo, Mapa* mapa,
             break;
     }
 
-    // A Posicao do Joao nao avisa quando a celula e invalida: ela so deixa o
-    // mapa como nullptr. Aqui isso vira um erro explicito.
-    if (mapa != nullptr && monstro->getPosicao().obterPosicao().mapa == nullptr)
-        throw std::runtime_error(std::string("Nao foi possivel posicionar ") +
-                                 d.nome + ": celula ocupada ou obstaculo");
     return monstro;
 }
