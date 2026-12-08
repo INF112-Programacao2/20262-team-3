@@ -5,12 +5,14 @@
 #include "Excecoes.h"
 #include "inventario.h"
 #include "controladorbot.h"
+#include "GerenciadorSave.h"
 #include <iostream>
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <chrono>
 
 namespace {
 
@@ -73,14 +75,14 @@ void JogoEngine::iniciarModoInterativo() {
     while (jogoEmAndamento && !verificarFimDeJogo()) {
         exibirEstadoAtual();
 
-        std::cout << "\nComandos: [W/A/S/D] Mover | [ATACAR] Atacar | [ABRIR] Baú adjacente | [INVENTARIO] Ver Itens | [USAR <nome>] Usar/Equipar | [SAIR] Salvar e Sair\n> ";
+        std::cout << "\nComandos: [W/A/S/D] Mover | [ATACAR] Atacar | [ABRIR] Bau adjacente | [INVENTARIO] Ver Itens | [USAR <nome>] Usar/Equipar | [SAIR] Salvar e Sair\n> ";
         if (!std::getline(std::cin, linhaComando)) {
             break;
         }
 
         if (linhaComando == "SAIR" || linhaComando == "sair") {
             log.registrarEvento("Jogador encerrou a partida manualmente.");
-            salvarPartida("save_partida.txt");
+            salvarPartida("data");
             jogoEmAndamento = false;
             break;
         }
@@ -207,7 +209,6 @@ void JogoEngine::processarComandoJogador(const std::string& comandoOriginal) {
         throw ComandoInvalidoException("Comando vazio.");
     }
 
-    // Extrai a primeira palavra (acao) e o restante (argumento, ex: nome do item)
     std::istringstream iss(comandoOriginal);
     std::string acao;
     iss >> acao;
@@ -229,7 +230,6 @@ void JogoEngine::processarComandoJogador(const std::string& comandoOriginal) {
         processarAberturaBau();
     } else if (acaoUpper == "INVENTARIO" || acaoUpper == "INV") {
         exibirInventario();
-        // Olhar o inventario nao gasta turno: lanca aviso leve ou retorna antes
         throw std::runtime_error("Inventario consultado.");
     } else if (acaoUpper == "USAR") {
         std::string nomeItem;
@@ -273,11 +273,9 @@ void JogoEngine::processarUsoItem(const std::string& nomeItem) {
         throw std::logic_error("Item '" + nomeItem + "' nao encontrado no inventario.");
     }
 
-    // Contrato do item.h (Integrante 3): cada subclasse aplica seu efeito no Jogador
     alvo->usar(jogador);
     log.registrarEvento(jogador->getNome() + " usou/equipou: " + alvo->getNome() + ".");
 
-    // Se for consumivel (Pocao), remove do inventario apos o uso
     if (dynamic_cast<Pocao*>(alvo) != nullptr) {
         inventarioJogador->removerItem(alvo);
     }
@@ -436,15 +434,12 @@ void JogoEngine::executarTurnoMonstros() {
             continue;
         }
 
-        // Contrato do Cultista.h
         m->passarTurno();
         if (m->querInvocar()) {
             tentarInvocarAliado(m);
             continue;
         }
 
-        // Quando o Integrante 3 atualizar MapaGrid -> Mapa no ControladorBot,
-        // esta parte chamara: ControladorBot::executarTurno(m, jogador, mapaAtual);
         int vidaAntes = jogador->getVida();
 
         if (Combate::alvoAoAlcance(*m, *jogador, m->getAlcance())) {
@@ -540,6 +535,13 @@ bool JogoEngine::verificarFimDeJogo() {
     return false;
 }
 
-void JogoEngine::salvarPartida(const std::string& caminhoSave) const {
-    std::cout << "[Save] Estrutura pronta para salvar estado em: " << caminhoSave << std::endl;
+void JogoEngine::salvarPartida(const std::string& pastaSaves) const {
+    try {
+        std::string arquivoCriado = GerenciadorSave::salvarPartida(
+            *jogador, mapaAtual, *inventarioJogador, pastaSaves
+        );
+        std::cout << "[Save] Partida salva automaticamente em: " << arquivoCriado << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "[Erro ao salvar] " << e.what() << "\n";
+    }
 }
