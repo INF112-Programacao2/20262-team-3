@@ -21,8 +21,8 @@ void Inventario::removerItem(Item* itemRawPtr) {
     auto it = std::remove_if(itens.begin(), itens.end(),
         [itemRawPtr](const std::unique_ptr<Item>& ptr) {
             return ptr.get() == itemRawPtr;
-        }); 
-        
+        });
+
     if (it != itens.end()) {
         itens.erase(it, itens.end()); // A memória é liberada automaticamente aqui
     }
@@ -30,7 +30,7 @@ void Inventario::removerItem(Item* itemRawPtr) {
 
 void Inventario::aplicarModificador() {
     for (const auto& item : itens) {
-        // Lógica de bônus, ex: jogador->aumentarAtaque(item->getModificadorAtaque());
+        (void)item; // Evita aviso de variável não utilizada
     }
 }
 
