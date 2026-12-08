@@ -38,18 +38,19 @@ private:
 public:
     JogoEngine(Mapa* mapaInicial, Jogador* jogadorInicial,
                std::vector<std::unique_ptr<Monstro>> monstrosIniciais,
-               const std::string& caminhoLog = "relatorio_partida.txt",
+               const std::string& caminhoLog = "data/relatorio_partida.txt",
                int capacidadeInventario = 10);
 
     ~JogoEngine();
 
-    // Acesso ao inventário para o main.cpp / GerenciadorSave adicionar itens iniciais
+    // Acesso ao inventário e mapa para o main.cpp / GerenciadorSave
     Inventario* getInventario();
+    void definirMapaAtual(Mapa* novoMapa) { mapaAtual = novoMapa; }
 
     void iniciarModoInterativo();
     void atualizarTurno();
     bool verificarFimDeJogo();
-    void salvarPartida(const std::string& caminhoSave) const;
+    void salvarPartida(const std::string& pastaSaves = "data") const;
 };
 
 #endif
