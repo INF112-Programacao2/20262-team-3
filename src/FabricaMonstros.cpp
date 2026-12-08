@@ -16,17 +16,17 @@ const DadosInimigo TABELA[] = {
     {TipoInimigo::GoblinArqueiro,     "Goblin Arqueiro",     Bioma::Floresta, Arquetipo::Arqueiro,   20, 11, 1, 4, 0, false},
     {TipoInimigo::AlquimistaDeFogo,   "Alquimista de Fogo",  Bioma::Floresta, Arquetipo::Mago,       35, 16, 2, 3, 1, true},
     {TipoInimigo::GoblinChefe,        "Goblin Chefe",        Bioma::Floresta, Arquetipo::Chefe,     120, 18, 6, 1, 0, false},
-    {TipoInimigo::Urso,               "Urso",                Bioma::Floresta, Arquetipo::Guerreiro,  60, 16, 4, 1, 0, false},
+    {TipoInimigo::Urso,               "Urso",                Bioma::Floresta, Arquetipo::Guerreiro,  60, 33, 4, 1, 0, true},
     // ---- Ruinas ----
     {TipoInimigo::Capanga,            "Capanga",             Bioma::Ruinas,   Arquetipo::Guerreiro,  40, 12, 4, 1, 0, false},
     {TipoInimigo::Bandido,            "Bandido",             Bioma::Ruinas,   Arquetipo::Arqueiro,   25, 13, 2, 4, 0, false},
-    {TipoInimigo::AlquimistaDeVeneno, "Alquimista de Veneno", Bioma::Ruinas,  Arquetipo::Mago,       28, 17, 1, 3, 1, false},
+    {TipoInimigo::AlquimistaDeVeneno, "Alquimista de Veneno", Bioma::Ruinas,  Arquetipo::Mago,       28, 17, 1, 3, 1, true},
     {TipoInimigo::LiderDaGangue,      "Lider da Gangue",     Bioma::Ruinas,   Arquetipo::Chefe,     150, 20, 8, 2, 0, false},
     // ---- Castelo ----
-    {TipoInimigo::GuerreiroDoCastelo, "Guerreiro do Castelo", Bioma::Castelo, Arquetipo::Guerreiro,  50, 15, 6, 1, 0, false},
-    {TipoInimigo::ArqueiroDoCastelo,  "Arqueiro do Castelo", Bioma::Castelo,  Arquetipo::Arqueiro,   30, 16, 2, 4, 0, false},
-    {TipoInimigo::MortoVivo,          "Morto-vivo",          Bioma::Castelo,  Arquetipo::Guerreiro,  35, 11, 2, 1, 0, false},
-    {TipoInimigo::Cultista,           "Cultista",            Bioma::Castelo,  Arquetipo::Cultista,   30, 12, 2, 3, 0, false},
+    {TipoInimigo::GuerreiroDoCastelo, "Guarda do Culto", Bioma::Castelo, Arquetipo::Guerreiro,  50, 15, 6, 1, 0, false},
+    {TipoInimigo::ArqueiroDoCastelo,  "Aprendiz do Culto", Bioma::Castelo,  Arquetipo::Arqueiro,   30, 16, 2, 4, 0, false},
+    {TipoInimigo::MortoVivo,          "Morto-vivo",          Bioma::Castelo,  Arquetipo::Guerreiro,  25, 11, 2, 1, 0, false},
+    {TipoInimigo::Cultista,           "Cultista",            Bioma::Castelo,  Arquetipo::Cultista,   30, 20, 2, 3, 0, true},
     {TipoInimigo::ArquimagoDoMal,     "Arquimago do Mal",    Bioma::ChefeFinal, Arquetipo::ChefeMago, 220, 24, 6, 4, 1, false},
 };
 
