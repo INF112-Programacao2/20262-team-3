@@ -14,6 +14,7 @@ bool tipoArmadilhaCompativel(Bioma bioma, TipoArmadilha tipo) {
         case Bioma::Ruinas:
             return tipo == TipoArmadilha::AtiradorFlechas;
         case Bioma::Castelo:
+            return tipo == TipoArmadilha::PilarSombrio;
         case Bioma::ChefeFinal:
             return tipo == TipoArmadilha::PilarSombrio;
     }
