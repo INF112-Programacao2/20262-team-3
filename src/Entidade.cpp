@@ -5,7 +5,7 @@
 Entidade::Entidade(const std::string& nome, Mapa* mapa, int x, int y, int z,
                    int vida, int ataque, int defesa)
     : nome(nome), posicao(mapa, x, y, z), vidaMaxima(vida), vida(vida),
-      ataqueBase(ataque), defesaBase(defesa) {
+      ataqueBase(ataque), defesaBase(defesa), turnosIncapacitado(0) {
     if (vida <= 0 || ataque < 0 || defesa < 0)
         throw std::invalid_argument("Atributos invalidos para " + nome);
 }
@@ -40,3 +40,23 @@ const Posicao& Entidade::getPosicao() const { return posicao; }
 Posicao& Entidade::getPosicao() { return posicao; }
 int Entidade::getVida() const { return vida; }
 int Entidade::getVidaMaxima() const { return vidaMaxima; }
+void Entidade::definirVidaSalva(int vidaSalva) {
+    if (vidaSalva < 0 || vidaSalva > vidaMaxima)
+        throw std::invalid_argument("Vida salva invalida");
+    if (vidaSalva == 0) {
+        vida = 0;
+        posicao.liberarCelula();
+    } else {
+        vida = vidaSalva;
+    }
+}
+void Entidade::matar() { definirVidaSalva(0); }
+bool Entidade::estaIncapacitada() const { return turnosIncapacitado > 0; }
+int Entidade::getTurnosIncapacitado() const { return turnosIncapacitado; }
+void Entidade::setIncapacitada(int turnos) {
+    if (turnos < 0) throw std::invalid_argument("Duracao de incapacitacao negativa");
+    turnosIncapacitado = turnos;
+}
+void Entidade::atualizarIncapacitado() {
+    if (turnosIncapacitado > 0) --turnosIncapacitado;
+}

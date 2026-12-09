@@ -4,6 +4,8 @@
 #include <string>
 #include "Entidade.h"
 
+class Escudo;
+
 // Heroi controlado pelo usuario. Herda de Entidade.
 //Valores (vida, ataque, defesa) provisorios 
 class Jogador : public Entidade {
@@ -16,6 +18,10 @@ private:
     int danoCausado;
     int danoSofrido;
     int inimigosDerrotados;
+    float chanceCritico;
+    int reducaoEscudo;
+    int durabilidadeEscudo;
+    Escudo* escudoEquipado;
 
 public:
     static constexpr int VIDA_PADRAO = 100;
@@ -46,6 +52,13 @@ public:
     int getDanoCausado() const;
     int getDanoSofrido() const;
     int getInimigosDerrotados() const;
+    void equiparArma(float chance);
+    void equiparEscudo(int reducao, int durabilidade);
+    void equiparEscudo(Escudo* escudo);
+    Escudo* getEscudoEquipado() const;
+    float getChanceCritico() const;
+    int getReducaoEscudo() const;
+    int getDurabilidadeEscudo() const;
 };
 
 #endif

@@ -62,23 +62,18 @@ int main(int argc, char* argv[]) {
             }
         }
 
-        Jogador heroi(nomeHeroi, mapaInicial, 1, 1, 0);
+        int entradaInicialX = 1, entradaInicialY = 1;
+        mapaInicial->obterEntrada(entradaInicialX, entradaInicialY);
+        Jogador heroi(nomeHeroi, mapaInicial, entradaInicialX, entradaInicialY, 0);
 
         JogoEngine engine(mapaInicial, &heroi, std::move(monstros),
                           "data/relatorio_partida.txt",
                           static_cast<int>(Campanha::QUANTIDADE_MAPAS));
+        engine.registrarMapas(todosMapas);
 
         if (modoCarregarSave) {
             std::string arquivoSave = argv[1];
-            Mapa* mapaCarregado = GerenciadorSave::carregarPartida(
-                arquivoSave,
-                heroi,
-                todosMapas,
-                *engine.getInventario()
-            );
-            if (mapaCarregado != nullptr) {
-                engine.definirMapaAtual(mapaCarregado);
-            }
+            engine.carregarPartida(arquivoSave);
             std::cout << "Save '" << arquivoSave << "' carregado! Continuando como "
                       << heroi.getNome() << ".\n";
         }

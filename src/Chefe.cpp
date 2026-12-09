@@ -46,3 +46,9 @@ void Chefe::defender() {
 
 bool Chefe::emPosturaDefensiva() const { return posturaDefensiva; }
 int Chefe::getAtaquesRealizados() const { return ataquesRealizados; }
+void Chefe::definirEstadoCombate(int ataques, bool postura) {
+    if (ataques < 0)
+        throw std::invalid_argument("Contador de ataques do chefe invalido");
+    ataquesRealizados = ataques;
+    posturaDefensiva = postura;
+}

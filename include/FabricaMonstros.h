@@ -43,7 +43,8 @@ public:
     // (unique_ptr); a Posicao do monstro libera a celula quando ele e destruido.
     // Lanca std::runtime_error se a celula estiver ocupada ou for obstaculo.
     static std::unique_ptr<Monstro> criar(TipoInimigo tipo, Mapa* mapa,
-                                          int x, int y, int z);
+                                          int x, int y, int z,
+                                          bool permitirOutroBioma = false);
 };
 
 #endif

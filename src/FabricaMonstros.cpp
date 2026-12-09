@@ -48,9 +48,11 @@ std::vector<TipoInimigo> FabricaMonstros::doBioma(Bioma bioma) {
 }
 
 std::unique_ptr<Monstro> FabricaMonstros::criar(TipoInimigo tipo, Mapa* mapa,
-                                                int x, int y, int z) {
+                                                int x, int y, int z,
+                                                bool permitirOutroBioma) {
     const DadosInimigo& d = dados(tipo);
-    if (mapa != nullptr && mapa->obterBioma() != d.bioma) {
+    if (mapa != nullptr && mapa->obterBioma() != d.bioma &&
+        !permitirOutroBioma) {
         throw std::invalid_argument(std::string(d.nome) +
                                     " nao pertence ao bioma do mapa");
     }

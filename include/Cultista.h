@@ -19,14 +19,14 @@ class Cultista : public Mago {
 private:
     int turnosDesdeInvocacao;
     int invocacoesRealizadas;
+    int distanciaDoHeroi;
 
 public:
     static constexpr int VIDA_PADRAO = 30;
     static constexpr int ATAQUE_PADRAO = 12;
     static constexpr int DEFESA_PADRAO = 2;
     static constexpr int ALCANCE_CULTISTA = 3;
-    static constexpr int INTERVALO_INVOCACAO = 3;   // turnos entre invocacoes
-    static constexpr int MAX_INVOCACOES = 4;        // limite por cultista
+    static constexpr int INTERVALO_INVOCACAO = 3;
 
     Cultista(const std::string& nome, Mapa* mapa, int x, int y, int z,
              int vida = VIDA_PADRAO, int ataque = ATAQUE_PADRAO,
@@ -45,6 +45,9 @@ public:
 
     TipoInimigo tipoInvocado() const;
     int getInvocacoesRealizadas() const;
+    int getTurnosDesdeInvocacao() const;
+    void definirEstadoInvocacao(int turnos, int invocacoes);
+    void definirDistanciaDoHeroi(int distancia);
 };
 
 #endif

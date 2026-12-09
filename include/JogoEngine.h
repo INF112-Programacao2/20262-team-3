@@ -51,6 +51,8 @@ public:
     void atualizarTurno();
     bool verificarFimDeJogo();
     void salvarPartida(const std::string& pastaSaves = "data") const;
+    void carregarPartida(const std::string& caminhoArquivo);
+    void registrarMapas(const std::vector<Mapa*>& mapas);
 };
 
 #endif

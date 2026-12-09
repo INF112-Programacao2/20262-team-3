@@ -13,6 +13,8 @@
 #include <cctype>
 #include <cstdlib>
 #include <chrono>
+#include <random>
+#include <utility>
 
 namespace {
 
@@ -428,6 +430,10 @@ void JogoEngine::executarTurnoMonstros() {
         if (!m || !m->estaViva()) {
             continue;
         }
+        if (m->estaIncapacitada()) {
+            m->atualizarIncapacitado();
+            continue;
+        }
 
         int dist = Combate::distancia(*m, *jogador);
         if (dist < 0) {
@@ -435,8 +441,12 @@ void JogoEngine::executarTurnoMonstros() {
         }
 
         m->passarTurno();
+        if (Cultista* cultista = dynamic_cast<Cultista*>(m)) {
+            cultista->definirDistanciaDoHeroi(dist);
+        }
         if (m->querInvocar()) {
             tentarInvocarAliado(m);
+            if (!jogador->estaViva()) break;
             continue;
         }
 
@@ -495,23 +505,86 @@ void JogoEngine::tentarInvocarAliado(Monstro* invocador) {
     }
 
     Posicao::Dados pos = cultista->getPosicao().obterPosicao();
-    const int deltas[4][2] = {{0, -1}, {0, 1}, {1, 0}, {-1, 0}};
+    const int offsets[20][2] = {
+        {-2,-1},{-2,0},{-2,1},{-1,-2},{-1,-1},{-1,0},{-1,1},{-1,2},
+        {0,-2},{0,-1},{0,1},{0,2},
+        {1,-2},{1,-1},{1,0},{1,1},{1,2},
+        {2,-1},{2,0},{2,1}
+    };
 
-    for (const auto& d : deltas) {
-        int nx = pos.x + d[0];
-        int ny = pos.y + d[1];
-        try {
-            auto novoMonstro = FabricaMonstros::criar(cultista->tipoInvocado(), pos.mapa, nx, ny, pos.z);
-            cultista->registrarInvocacao();
-            log.registrarEvento(cultista->getNome() + " invocou um " + novoMonstro->getNome() + "!");
-            monstros.push_back(std::move(novoMonstro));
-            return;
-        } catch (const std::exception&) {
+    TipoInimigo tipoInvocado = cultista->tipoInvocado();
+    std::vector<std::pair<int, int>> casasValidas;
+    if (pos.mapa != nullptr) {
+        auto adicionarCasaSeValida = [&](int x, int y) {
+            Mapa::Passagem passagem;
+            if (!pos.mapa->dentroDosLimites(x, y) ||
+                pos.mapa->verificarColisao(x, y) ||
+                pos.mapa->verificarColisaoEntidade(x, y, pos.z, -1) ||
+                pos.mapa->existeArmadilhaEm(x, y) ||
+                pos.mapa->verificarPassagens(x, y, passagem)) {
+                return;
+            }
+            casasValidas.push_back({x, y});
+        };
+        for (const auto& d : offsets)
+            adicionarCasaSeValida(pos.x + d[0], pos.y + d[1]);
+
+        if (casasValidas.empty()) {
+            for (int y = 0; y < pos.mapa->obterAltura(); ++y)
+                for (int x = 0; x < pos.mapa->obterLargura(); ++x)
+                    adicionarCasaSeValida(x, y);
         }
     }
+
+    if (!casasValidas.empty()) {
+       std::random_device fonteAleatoria;
+       std::uniform_int_distribution<std::size_t> escolherCasa(
+           0, casasValidas.size() - 1);
+       const auto& casa = casasValidas[escolherCasa(fonteAleatoria)];
+       auto novoMonstro = FabricaMonstros::criar(
+           tipoInvocado, pos.mapa, casa.first, casa.second, pos.z, true);
+       novoMonstro->setIncapacitada(2);
+       cultista->registrarInvocacao();
+       log.registrarEvento(cultista->getNome() + " invocou um " +
+                           novoMonstro->getNome() + "!");
+       monstros.push_back(std::move(novoMonstro));
+       return;
+    }
+
+    log.registrarEvento("o herói sufocou na horda");
+    std::cout << "o herói sufocou na horda\n";
+    jogador->matar();
 }
 
 bool JogoEngine::verificarFimDeJogo() {
+    if (jogador && jogador->estaViva()) {
+        Posicao::Dados hp = jogador->getPosicao().obterPosicao();
+        if (hp.mapa) {
+            int ocupados = 0, inimigos = 0;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    if (dx == 0 && dy == 0) continue;
+                    int nx = hp.x + dx, ny = hp.y + dy;
+                    if (!hp.mapa->dentroDosLimites(nx,ny) ||
+                        hp.mapa->verificarColisao(nx,ny)) { ++ocupados; continue; }
+                    bool ocupadaPorInimigo = false;
+                    for (const auto& m : monstros) {
+                        if (!m || !m->estaViva()) continue;
+                        Posicao::Dados mp = m->getPosicao().obterPosicao();
+                        if (mp.mapa == hp.mapa && mp.x == nx && mp.y == ny) {
+                            ocupadaPorInimigo = true; break;
+                        }
+                    }
+                    if (ocupadaPorInimigo) { ++ocupados; ++inimigos; }
+                }
+            }
+            if (ocupados == 8 && inimigos >= 4) {
+                log.registrarEvento("o herói sufocou na horda");
+                std::cout << "o herói sufocou na horda\n";
+                jogador->matar();
+            }
+        }
+    }
     if (!jogador->estaViva()) {
         log.registrarEvento("DERROTA! " + jogador->getNome() + " caiu em combate.");
         jogoEmAndamento = false;
@@ -538,10 +611,23 @@ bool JogoEngine::verificarFimDeJogo() {
 void JogoEngine::salvarPartida(const std::string& pastaSaves) const {
     try {
         std::string arquivoCriado = GerenciadorSave::salvarPartida(
-            *jogador, mapaAtual, *inventarioJogador, pastaSaves
+            *jogador, mapaAtual, *inventarioJogador, monstros, todosMapas,
+            pastaSaves, &log
         );
         std::cout << "[Save] Partida salva automaticamente em: " << arquivoCriado << "\n";
     } catch (const std::exception& e) {
         std::cerr << "[Erro ao salvar] " << e.what() << "\n";
     }
+}
+
+void JogoEngine::carregarPartida(const std::string& caminhoArquivo) {
+    std::vector<Mapa*> mapas;
+    for (Mapa* mapa : todosMapas) if (mapa) mapas.push_back(mapa);
+    Mapa* carregado = GerenciadorSave::carregarPartida(
+        caminhoArquivo, *jogador, mapas, *inventarioJogador, monstros, &log);
+    if (carregado) mapaAtual = carregado;
+}
+
+void JogoEngine::registrarMapas(const std::vector<Mapa*>& mapas) {
+    todosMapas = mapas;
 }

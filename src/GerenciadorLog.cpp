@@ -2,6 +2,7 @@
 #include "Excecoes.h"
 #include <iostream>
 #include <fstream>
+#include <stdexcept>
 
 GerenciadorLog::GerenciadorLog(const std::string& caminhoSaida)
     : arquivoSaida(caminhoSaida),
@@ -79,4 +80,33 @@ void GerenciadorLog::incrementarMonstrosDerrotados() {
 
 void GerenciadorLog::incrementarItensColetados() {
     itensColetados++;
+}
+
+GerenciadorLog::Estado GerenciadorLog::obterEstado() const {
+    return {turnosJogados, danoCausado, danoSofrido, monstrosDerrotados,
+            itensColetados, historicoEventos};
+}
+
+void GerenciadorLog::restaurarEstado(const Estado& estado) {
+    if (estado.turnosJogados < 0 || estado.danoCausado < 0 ||
+        estado.danoSofrido < 0 || estado.monstrosDerrotados < 0 ||
+        estado.itensColetados < 0) {
+        throw std::invalid_argument("Metricas de log invalidas");
+    }
+
+    std::ofstream arquivo(arquivoSaida, std::ios::trunc);
+    if (!arquivo.is_open())
+        throw ArquivoNaoEncontradoException(arquivoSaida);
+    for (const std::string& evento : estado.eventos)
+        arquivo << evento << "\n";
+    arquivo.close();
+    if (!arquivo)
+        throw std::runtime_error("Falha ao restaurar historico do relatorio");
+
+    turnosJogados = estado.turnosJogados;
+    danoCausado = estado.danoCausado;
+    danoSofrido = estado.danoSofrido;
+    monstrosDerrotados = estado.monstrosDerrotados;
+    itensColetados = estado.itensColetados;
+    historicoEventos = estado.eventos;
 }

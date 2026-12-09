@@ -18,6 +18,8 @@ public:
     void aplicarModificador();
     std::vector<Item*> getItens() const;
     bool temEspaco() const;
+    int obterCapacidadeMaxima() const;
+    void limpar();
 };
 
 #endif

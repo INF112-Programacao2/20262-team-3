@@ -38,7 +38,8 @@ Mapa::Mapa(int id, const char* nome, Bioma bioma, int largura, int altura)
     : id(id), bioma(bioma), largura(largura), altura(altura),
       obstaculos(nullptr), passagens(nullptr), entidades(nullptr),
       quantidadeObstaculos(0), quantidadePassagens(0), quantidadeEntidades(0),
-      capacidadeObstaculos(0), capacidadePassagens(0), capacidadeEntidades(0) {
+      capacidadeObstaculos(0), capacidadePassagens(0), capacidadeEntidades(0),
+      entradaX(1), entradaY(1) {
     if (largura <= 0 || altura <= 0) {
         throw std::invalid_argument("Dimensoes invalidas para o mapa");
     }
@@ -169,6 +170,9 @@ bool Mapa::verificarColisao(int x, int y) const {
             y >= obstaculo.ymin && y <= obstaculo.ymax) {
             return true;
         }
+    }
+    for (const Bau& bau : baus) {
+        if (bau.x == x && bau.y == y) return true;
     }
     return false;
 }
@@ -304,7 +308,6 @@ void Mapa::adicionarBau(int x, int y, std::unique_ptr<Item> item) {
     }
 
     baus.reserve(baus.size() + 1);
-    adicionarObstaculo(x, x, y, y);
     baus.push_back({x, y, false, std::move(item)});
 }
 
@@ -337,4 +340,84 @@ std::vector<Mapa::LocalizacaoBau> Mapa::bausFechados() const {
         if (!bau.aberto && bau.item) fechados.push_back({bau.x, bau.y});
     }
     return fechados;
+}
+
+void Mapa::definirEntrada(int x, int y) {
+    if (!dentroDosLimites(x, y) || verificarColisao(x, y))
+        throw std::invalid_argument("Entrada invalida");
+    entradaX = x;
+    entradaY = y;
+}
+
+void Mapa::obterEntrada(int& x, int& y) const {
+    x = entradaX;
+    y = entradaY;
+}
+
+void Mapa::definirEstadoArmadilha(std::size_t indice, bool revelada, bool ativa) {
+    if (indice >= armadilhas.size())
+        throw std::invalid_argument("Indice de armadilha invalido");
+    armadilhas[indice].revelada = revelada;
+    armadilhas[indice].ativa = ativa;
+}
+
+void Mapa::definirBauAberto(int x, int y, bool aberto) {
+    for (Bau& bau : baus) {
+        if (bau.x == x && bau.y == y) {
+            bau.aberto = aberto;
+            if (aberto) bau.item.reset();
+            return;
+        }
+    }
+    throw std::invalid_argument("Bau inexistente");
+}
+
+bool Mapa::existeArmadilhaEm(int x, int y) const {
+    for (const Armadilha& armadilha : armadilhas)
+        if (armadilha.x == x && armadilha.y == y) return true;
+    return false;
+}
+
+void Mapa::limparConfiguracaoGerada() {
+    delete[] obstaculos; obstaculos = nullptr;
+    delete[] passagens; passagens = nullptr;
+    quantidadeObstaculos = quantidadePassagens = 0;
+    capacidadeObstaculos = capacidadePassagens = 0;
+    armadilhas.clear();
+    baus.clear();
+}
+
+std::vector<Mapa::Obstaculo> Mapa::todosObstaculos() const {
+    std::vector<Obstaculo> resultado;
+    for (int i=0;i<quantidadeObstaculos;++i) resultado.push_back(obstaculos[i]);
+    return resultado;
+}
+
+std::vector<Mapa::Passagem> Mapa::todasPassagens() const {
+    std::vector<Passagem> resultado;
+    for (int i=0;i<quantidadePassagens;++i) resultado.push_back(passagens[i]);
+    return resultado;
+}
+
+std::vector<Mapa::EstadoBauCompleto> Mapa::todosBaus() const {
+    std::vector<EstadoBauCompleto> resultado;
+    for (const Bau& bau : baus)
+        resultado.push_back({bau.x,bau.y,bau.aberto,bau.item.get()});
+    return resultado;
+}
+
+void Mapa::limparConteudoReconstruivel() {
+    limparConfiguracaoGerada();
+    entradaX=1; entradaY=1;
+}
+
+std::vector<Mapa::Armadilha> Mapa::todasArmadilhas() const {
+    return armadilhas;
+}
+
+std::vector<Mapa::LocalizacaoBau> Mapa::bausAbertos() const {
+    std::vector<LocalizacaoBau> abertos;
+    for (const Bau& bau : baus)
+        if (bau.aberto) abertos.push_back({bau.x,bau.y});
+    return abertos;
 }

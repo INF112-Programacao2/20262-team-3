@@ -17,6 +17,15 @@ private:
     int itensColetados;
 
 public:
+    struct Estado {
+        int turnosJogados = 0;
+        int danoCausado = 0;
+        int danoSofrido = 0;
+        int monstrosDerrotados = 0;
+        int itensColetados = 0;
+        std::vector<std::string> eventos;
+    };
+
     GerenciadorLog(const std::string& caminhoSaida);
     
     void registrarEvento(const std::string& evento);
@@ -28,6 +37,8 @@ public:
     void adicionarDanoSofrido(int dano);
     void incrementarMonstrosDerrotados();
     void incrementarItensColetados();
+    Estado obterEstado() const;
+    void restaurarEstado(const Estado& estado);
 };
 
 #endif

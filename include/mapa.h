@@ -88,6 +88,19 @@ public:
     bool possuiBauAdjacente(int x, int y) const;
     std::unique_ptr<Item> abrirBauAdjacente(int x, int y);
     std::vector<LocalizacaoBau> bausFechados() const;
+    void definirEntrada(int x, int y);
+    void obterEntrada(int& x, int& y) const;
+    void definirEstadoArmadilha(std::size_t indice, bool revelada, bool ativa);
+    void definirBauAberto(int x, int y, bool aberto);
+    bool existeArmadilhaEm(int x, int y) const;
+    void limparConfiguracaoGerada();
+    std::vector<Armadilha> todasArmadilhas() const;
+    std::vector<LocalizacaoBau> bausAbertos() const;
+    std::vector<Obstaculo> todosObstaculos() const;
+    std::vector<Passagem> todasPassagens() const;
+    void limparConteudoReconstruivel();
+    struct EstadoBauCompleto { int x,y; bool aberto; Item* item; };
+    std::vector<EstadoBauCompleto> todosBaus() const;
 
 private:
     struct Ocupacao {
@@ -121,6 +134,8 @@ private:
     };
 
     std::vector<Bau> baus;
+    int entradaX;
+    int entradaY;
 };
 
 #endif

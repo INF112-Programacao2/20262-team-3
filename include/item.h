@@ -31,6 +31,7 @@ public:
     Pocao(std::string n, int cura, bool percentual);
     void usar(Jogador* heroi) override;
     int obterPontosCura() const;
+    bool ePercentual() const;
 };
 
 class Arma : public Item {
@@ -41,6 +42,8 @@ public:
     Arma(std::string n, int dano, float critico);
     void usar(Jogador* heroi) override;
     int calcularDanoCritico() const;
+    int obterDanoBonus() const;
+    float obterChanceCritico() const;
 };
 
 class Escudo : public Item {
@@ -51,6 +54,9 @@ public:
     Escudo(std::string n, int reducao, int durabilidade);
     void usar(Jogador* heroi) override;
     int bloquearAtaque(int danoEntrada);
+    int obterReducaoDano() const;
+    int obterDurabilidade() const;
+    void definirDurabilidade(int valor);
 };
 
 #endif

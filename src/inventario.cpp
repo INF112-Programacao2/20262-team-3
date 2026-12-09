@@ -46,3 +46,7 @@ bool Inventario::temEspaco() const {
     return capacidadeMaxima > 0 &&
            itens.size() < static_cast<std::size_t>(capacidadeMaxima);
 }
+
+int Inventario::obterCapacidadeMaxima() const { return capacidadeMaxima; }
+
+void Inventario::limpar() { itens.clear(); }

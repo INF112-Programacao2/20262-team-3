@@ -45,6 +45,7 @@ public:
     bool emPosturaDefensiva() const;
     bool proximoAtaqueEForte() const;   // util para o bot e para o log
     int getAtaquesRealizados() const;
+    void definirEstadoCombate(int ataques, bool posturaDefensiva);
 };
 
 #endif

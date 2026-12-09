@@ -15,6 +15,7 @@ protected:
     int vida;
     int ataqueBase;
     int defesaBase;
+    int turnosIncapacitado;
 
 public:
     // A Entidade e dona da sua Posicao (que nao pode ser copiada),
@@ -41,6 +42,12 @@ public:
     Posicao& getPosicao();   // para chamar movimentar() e definirMapa()
     int getVida() const;
     int getVidaMaxima() const;
+    void definirVidaSalva(int vida);
+    void matar();
+    bool estaIncapacitada() const;
+    int getTurnosIncapacitado() const;
+    void setIncapacitada(int turnos);
+    void atualizarIncapacitado();
 };
 
 #endif
