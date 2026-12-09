@@ -23,25 +23,35 @@ O sistema é um **RPG em Grid** desenvolvido em C++17 com foco nos pilares da Pr
 
 ---
 
-## 📜 Regras de Negócio
+## Regras de Negócio e Fluxo Principal
 
-1. **Mundo e Transição de Mapas:**
-   * O jogo inicia na **Floresta Sombria** (ID `1`), na posição `(1, 1, 0)`, com obstáculos configurados no grid.
-   * Ao alcançar a passagem em `(9, 9)` da Floresta Sombria, o jogador é transportado para a entrada `(0, 0)` da **Masmorra Antiga** (ID `2`), podendo retornar pelo caminho inverso para `(8, 9)`.
-2. **Equipamento Inicial (Novo Jogo):**
-   * Ao iniciar uma nova partida, o herói recebe automaticamente no inventário:
-     * **Poção de Vida** (cura `30` de HP)
-     * **Espada Longa** (`5` de ataque, `15%` de chance de crítico)
-     * **Escudo de Madeira** (`3` de defesa, `50` de durabilidade)
-3. **Distribuição de Inimigos:**
-   * **Floresta Sombria:** `Goblin` em `(2, 1, 0)` e `GoblinArqueiro` em `(5, 2, 0)`.
-   * **Masmorra Antiga:** `Cultista` em `(4, 4, 0)`.
-4. **Carregamento de Saves:**
-   * Na inicialização, o sistema varre o diretório `data/`. Se houver arquivos de save (ex.: `data/save1.txt`), exibe um menu numérico para carregamento ou opção `0` para iniciar um Novo Jogo.
-5. **Segurança e Exceções:**
-   * Toda a execução principal é protegida por tratamento de exceções (`std::exception` e exceções customizadas em `Excecoes.h`), evitando encerramentos abruptos.
-  
-   * 
+1. **Inicialização e Carregamento de Partida:**
+   - Ao iniciar, o programa garante a existência do diretório `data/` e instancia a `Campanha` completa (mapas, obstáculos, armadilhas, baús e inimigos).
+   - **Carregar Save:** Caso o executável receba o caminho de um arquivo como argumento via linha de comando (`argc > 1`), o jogo lê o nome do herói e restaura o estado da partida (jogador, mapa atual e inventário) via `GerenciadorSave::carregarPartida`, buscando o arquivo no caminho informado ou dentro de `data/`.
+   - **Novo Jogo:** Sem argumentos, o jogo solicita o nome do personagem (padrão `"Aventureiro"` caso fique vazio) e posiciona o herói no mapa inicial (`Floresta - Clareira`) na coordenada `(1, 1, 0)`.
+
+2. **Inventário, Baús e Itens:**
+   - O herói inicia com o **inventário vazio**, com capacidade máxima igual à quantidade de mapas da campanha (`13` espaços).
+   - Cada mapa contém um **baú fechado** na coordenada `(6, 9)` (que também funciona como obstáculo), podendo ser aberto a partir de uma célula adjacente com os comandos `ABRIR` ou `SAQUEAR`.
+   - Cada baú guarda uma poção (`Pocao de <Nome do Mapa>`) cujo valor de cura escala conforme o bioma: **15** na Floresta, **20** nas Ruínas, **25** no Castelo e **40** na Câmara do Chefe Final.
+
+3. **Campanha, Mapas, Armadilhas e Inimigos:**
+   - A campanha é composta por **13 mapas** de dimensões `12x12` (IDs de `1` a `13`), divididos em **4 biomas**: *Floresta* (IDs 1–4), *Ruínas* (IDs 5–8), *Castelo* (IDs 9–12) e *Chefe Final* (ID 13 – `Camara do Arquimago`).
+   - **Progressão e Passagens:** Os mapas 1 a 12 possuem uma passagem na coordenada `(10, 10)` que leva ao mapa seguinte em `(1, 1, 0)`. O avanço para um mapa de ID superior só é liberado após derrotar todos os inimigos vivos da área atual.
+   - **Obstáculos e Armadilhas:** Cada mapa possui 3 blocos de obstáculos e **2 armadilhas** específicas do seu bioma (limite máximo de 2 por mapa):
+     - *Floresta:* `BuracoFolhas` (dano `15`; oculta até o jogador pisar, sendo revelada e desativada após o acionamento).
+     - *Ruínas:* `AtiradorFlechas` (dano `10`; dispara em linha reta na direção configurada, bloqueado por obstáculos).
+     - *Castelo e Chefe Final:* `PilarSombrio` (dano `20`; atinge em área com alcance `3` em distância de Manhattan).
+   - **Distribuição de Inimigos:** Os 12 primeiros mapas abrigam 2 inimigos cada (em `(4, 1)` e `(9, 6)`), incluindo *Goblin*, *GoblinArqueiro*, *Urso*, *AlquimistaDeFogo*, *GoblinChefe*, *Capanga*, *Bandido*, *AlquimistaDeVeneno*, *LiderDaGangue*, *GuerreiroDoCastelo*, *MortoVivo*, *ArqueiroDoCastelo* e *Cultista* (capaz de invocar aliados). O 13º mapa contém o chefe final, *ArquimagoDoMal*, em `(4, 1)`.
+
+4. **Sistema de Save, Fim de Jogo e Relatório:**
+   - Durante o modo interativo, o comando `SAIR` salva automaticamente o progresso (jogador, mapa atual e inventário) na pasta `data/` por meio do `GerenciadorSave` e encerra a execução.
+   - A partida termina em **derrota** se o herói morrer, ou em **vitória** quando todos os monstros da campanha forem derrotados. Ao encerrar, a engine contabiliza o tempo total de execução (*Speedrun*) e gera o relatório completo em `data/relatorio_partida.txt`.
+
+5. **Tratamento de Exceções:**
+   - O projeto define três exceções customizadas herdadas de `std::runtime_error` (`Excecoes.h`): `ArquivoNaoEncontradoException`, `ComandoInvalidoException` e `ForaDosLimitesException`.
+   - **Loop de Turnos (`JogoEngine`):** Um bloco `try-catch` captura erros de comandos inválidos, colisões, tentativa de avançar com inimigos vivos ou problemas com baús/inventário, registrando o aviso no log **sem consumir o turno do jogador**.
+   - **Global (`main.cpp`):** Todo o fluxo principal é encapsulado por um `try-catch` global para `std::exception`, exibindo a mensagem de erro fatal em `std::cerr` e encerrando o programa de forma segura com código `1`.
 
 ---
 
