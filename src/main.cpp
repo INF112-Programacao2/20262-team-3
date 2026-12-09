@@ -21,10 +21,8 @@ static std::string lerNomeDoSave(const std::string& caminhoArquivo) {
     std::ifstream arq(caminhoResolvido);
     std::string linha;
     while (std::getline(arq, linha)) {
-        if (linha.rfind("NOME:", 0) == 0) {
-            std::istringstream iss(linha.substr(5));
-            std::string nome;
-            std::getline(iss >> std::ws, nome);
+        if (linha.rfind("NOME: ", 0) == 0) {
+            std::string nome = linha.substr(6);
             if (!nome.empty()) {
                 return nome;
             }
@@ -41,8 +39,6 @@ int main(int argc, char* argv[]) {
         Mapa* mapaInicial = campanha.mapaInicial();
         auto monstros = campanha.liberarMonstros();
 
-        // Monta a lista com todos os mapas da campanha para que o GerenciadorSave
-        // consiga reposicionar o jogador em qualquer sala salva
         std::vector<Mapa*> todosMapas;
         for (std::size_t i = 0; i < campanha.quantidadeMapas(); ++i) {
             todosMapas.push_back(campanha.obterMapa(i));
@@ -67,6 +63,7 @@ int main(int argc, char* argv[]) {
         JogoEngine engine(mapaInicial, &heroi, std::move(monstros),
                           "data/relatorio_partida.txt",
                           static_cast<int>(Campanha::QUANTIDADE_MAPAS));
+        engine.definirTodosMapas(todosMapas);
 
         if (modoCarregarSave) {
             std::string arquivoSave = argv[1];
@@ -74,6 +71,7 @@ int main(int argc, char* argv[]) {
                 arquivoSave,
                 heroi,
                 todosMapas,
+                engine.getMonstros(),
                 *engine.getInventario()
             );
             if (mapaCarregado != nullptr) {

@@ -538,7 +538,7 @@ bool JogoEngine::verificarFimDeJogo() {
 void JogoEngine::salvarPartida(const std::string& pastaSaves) const {
     try {
         std::string arquivoCriado = GerenciadorSave::salvarPartida(
-            *jogador, mapaAtual, *inventarioJogador, pastaSaves
+            *jogador, mapaAtual, todosMapas, monstros, *inventarioJogador, pastaSaves
         );
         std::cout << "[Save] Partida salva automaticamente em: " << arquivoCriado << "\n";
     } catch (const std::exception& e) {

@@ -43,9 +43,11 @@ public:
 
     ~JogoEngine();
 
-    // Acesso ao inventário e mapa para o main.cpp / GerenciadorSave
+    // Getters e Setters para integração com main.cpp e GerenciadorSave
     Inventario* getInventario();
+    std::vector<std::unique_ptr<Monstro>>& getMonstros() { return monstros; }
     void definirMapaAtual(Mapa* novoMapa) { mapaAtual = novoMapa; }
+    void definirTodosMapas(const std::vector<Mapa*>& mapas) { todosMapas = mapas; }
 
     void iniciarModoInterativo();
     void atualizarTurno();
