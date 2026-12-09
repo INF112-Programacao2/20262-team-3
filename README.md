@@ -49,164 +49,390 @@ O sistema é um **RPG em Grid** desenvolvido em C++17 com foco nos pilares da Pr
 
 ```mermaid
 classDiagram
-    class JogoEngine {
-        -MapaGrid mapa
-        -Jogador jogador
-        -List~Monstro~ monstros
-        +iniciarModoInterativo()
-        +iniciarModoHeadless()
-        +atualizarTurno()
-        +verificarFimDeJogo() bool
-    }
+    direction TB
 
-    class MapaGrid {
-        -int n
-        -int m
-        -Matriz posicoes
-        +validarMovimento(Posicao pos) bool
-        +rastrearEntidade(Entidade e)
-    }
-
-    class SimuladorLote {
-        -String arquivoEntrada
-        +lerArquivoComandos(String caminho)
-        +interpretarComandos()
-    }
-
-    class GerenciadorLog {
-        -String arquivoSaida
-        +registrarEvento(String evento)
-        +gerarRelatorioFinal()
-    }
-
-    class Exception {
-        <<Exception>>
-    }
-    class ForaDosLimitesException
-    class ComandoInvalidoException
-    class ArquivoNaoEncontradoException
-
-    class Posicao {
-        +int x
-        +int y
-    }
-
+    %% ==========================================
+    %% HIERARQUIA DE ENTIDADES
+    %% ==========================================
     class Entidade {
         <<abstract>>
-        -Posicao posicao
-        -int vida
-        -int ataqueBase
-        -int defesaBase
-        +atacar(Entidade alvo)*
-        +receberDano(int dano)
-        +estaVivo() bool
+        #string nome
+        #Posicao posicao
+        #int vidaMaxima
+        #int vida
+        #int ataqueBase
+        #int defesaBase
+        +Entidade(nome, mapa, x, y, z, vida, ataque, defesa)
+        +calcularAtaque() int
+        +calcularDefesa() int
+        +atacar(alvo : Entidade)* int
+        +receberDano(danoBruto : int) int
+        +curar(quantidade : int) void
+        +estaViva() bool
+        +getNome() string
+        +getPosicao() Posicao
+        +getVida() int
+        +getVidaMaxima() int
     }
 
     class Jogador {
-        -int experiencia
-        -int nivel
-        -Inventario inventario
-        +atacar(Entidade alvo)
-        +receberDano(int dano)
-        +ganharExperiencia(int exp)
-        +equiparItem(Item item)
-        +consumirPocao(Item pocao)
+        -int bonusAtaque
+        -int bonusDefesa
+        -int danoCausado
+        -int danoSofrido
+        -int inimigosDerrotados
+        +VIDA_PADRAO : int$
+        +ATAQUE_PADRAO : int$
+        +DEFESA_PADRAO : int$
+        +calcularAtaque() int
+        +calcularDefesa() int
+        +atacar(alvo : Entidade) int
+        +receberDano(danoBruto : int) int
+        +definirBonusAtaque(bonus : int) void
+        +definirBonusDefesa(bonus : int) void
+        +getBonusAtaque() int
+        +getBonusDefesa() int
+        +getDanoCausado() int
+        +getDanoSofrido() int
+        +getInimigosDerrotados() int
     }
 
     class Monstro {
         <<abstract>>
-        +atacar(Entidade alvo)
-        +receberDano(int dano)
-        +movimentar()
-        +droparLoot() Item
+        -int alcanceBase
+        -int raioAreaBase
+        +ALCANCE_PADRAO : int$
+        +tipo()* string
+        +getAlcance() int
+        +getRaioArea() int
+        +atacar(alvo : Entidade) int
+        +defender() void
+        +querInvocar() bool
+        +passarTurno() void
     }
 
     class Guerreiro {
-        -int armaduraExtra
-        -bool emFuria
-        +golpePesado(Entidade alvo)
-        +ativarFuria()
+        +VIDA_PADRAO : int$
+        +ATAQUE_PADRAO : int$
+        +DEFESA_PADRAO : int$
+        +ALCANCE_GUERREIRO : int$
+        +tipo() string
+    }
+
+    class Arqueiro {
+        +VIDA_PADRAO : int$
+        +ATAQUE_PADRAO : int$
+        +DEFESA_PADRAO : int$
+        +ALCANCE_ARQUEIRO : int$
+        +tipo() string
     }
 
     class Mago {
-        -int mana
-        -int alcanceMagico
-        +lancarBolaDeFogo(Entidade alvo)
-        +regenerarMana()
+        +VIDA_PADRAO : int$
+        +ATAQUE_PADRAO : int$
+        +DEFESA_PADRAO : int$
+        +ALCANCE_MAGO : int$
+        +tipo() string
+        +atacar(alvo : Entidade) int
+    }
+
+    class Cultista {
+        -int turnosDesdeInvocacao
+        -int invocacoesRealizadas
+        +INTERVALO_INVOCACAO : int$
+        +MAX_INVOCACOES : int$
+        +tipo() string
+        +querInvocar() bool
+        +passarTurno() void
+        +registrarInvocacao() void
+        +tipoInvocado() TipoInimigo
+        +getInvocacoesRealizadas() int
     }
 
     class Chefe {
-        -int faseAtual
-        -int cooldownHabilidade
-        +invocarEsbirro()
-        +ataqueEmArea(List~Entidade~ alvos)
+        -int ataquesRealizados
+        -bool posturaDefensiva
+        -bool ataqueMagico
+        +ATAQUES_ATE_FORTE : int$
+        +MULTIPLICADOR_FORTE : int$
+        +MULTIPLICADOR_DEFESA : int$
+        +tipo() string
+        +calcularDefesa() int
+        +atacar(alvo : Entidade) int
+        +defender() void
+        +emPosturaDefensiva() bool
+        +proximoAtaqueEForte() bool
+        +getAtaquesRealizados() int
     }
 
-    class Inventario {
-        -List~Item~ itens
-        -int capacidadeMaxima
-        +adicionarItem(Item item)
-        +removerItem(Item item)
-        +aplicarModificador()
-    }
+    Entidade <|-- Jogador
+    Entidade <|-- Monstro
+    Monstro <|-- Guerreiro
+    Monstro <|-- Arqueiro
+    Monstro <|-- Mago
+    Mago <|-- Cultista
+    Monstro <|-- Chefe
 
+    %% ==========================================
+    %% ITENS E INVENTÁRIO
+    %% ==========================================
     class Item {
         <<abstract>>
-        -String nome
-        -int modificadorVida
-        -int modificadorAtaque
-        -int modificadorDefesa
-        +usar(Jogador heroi)*
+        #string nome
+        #int modificadorVida
+        #int modificadorAtaque
+        #int modificadorDefesa
+        +usar(heroi : Jogador*)* void
+        +getNome() string
+        +getModificadorVida() int
+        +getModificadorAtaque() int
+        +getModificadorDefesa() int
     }
 
     class Pocao {
         -int pontosCura
         -bool eCuraPercentual
-        +usar(Jogador heroi)
-        +obterPontosCura()
+        +usar(heroi : Jogador*) void
+        +obterPontosCura() int
     }
 
     class Arma {
         -int danoBonus
         -float chanceCritico
-        +usar(Jogador heroi)
+        +usar(heroi : Jogador*) void
         +calcularDanoCritico() int
     }
 
     class Escudo {
         -int reducaoDano
         -int durabilidade
-        +usar(Jogador heroi)
-        +bloquearAtaque(int danoEntrada) int
+        +usar(heroi : Jogador*) void
+        +bloquearAtaque(danoEntrada : int) int
     }
 
-    JogoEngine --> MapaGrid : Utiliza
-    JogoEngine --> SimuladorLote : Coordena
-    JogoEngine --> GerenciadorLog : Registra
-    JogoEngine --> Jogador : Controla
-    JogoEngine --> Monstro : Gerencia
+    class Inventario {
+        -vector~unique_ptr~Item~~ itens
+        -int capacidadeMaxima
+        +adicionarItem(item : unique_ptr~Item~) bool
+        +removerItem(itemRawPtr : Item*) void
+        +aplicarModificador() void
+        +getItens() vector~Item*~
+        +temEspaco() bool
+    }
 
-    MapaGrid --> Entidade : Rastreia
-    Entidade *-- Posicao : Possui
-
-    Entidade <|-- Jogador
-    Entidade <|-- Monstro
-    Jogador <|-- Guerreiro
-    Jogador <|-- Mago
-    Monstro <|-- Chefe
-
-    Jogador "1" *-- "1" Inventario : Possui
-    Inventario "1" o-- "*" Item : Armazena
     Item <|-- Pocao
     Item <|-- Arma
     Item <|-- Escudo
+    Inventario *-- "0..*" Item : possui
+    Item ..> Jogador : usa em
 
-    Exception <|-- ForaDosLimitesException
-    Exception <|-- ComandoInvalidoException
-    Exception <|-- ArquivoNaoEncontradoException
-    MapaGrid ..> ForaDosLimitesException : Lança
-    SimuladorLote ..> ComandoInvalidoException : Lança
-    GerenciadorLog ..> ArquivoNaoEncontradoException : Lança
+    %% ==========================================
+    %% MAPA E POSIÇÃO
+    %% ==========================================
+    class Mapa {
+        -int id
+        -char nome[128]
+        -Bioma bioma
+        -int largura
+        -int altura
+        -Obstaculo* obstaculos
+        -Passagem* passagens
+        -Ocupacao* entidades
+        -vector~Armadilha~ armadilhas
+        -vector~Bau~ baus
+        +dentroDosLimites(x, y) bool
+        +adicionarObstaculo(...) void
+        +adicionarPassagem(...) void
+        +registrarEntidade(x, y, z) int
+        +atualizarEntidade(indice, x, y, z) void
+        +removerEntidade(indice) void
+        +verificarColisao(x, y) bool
+        +verificarColisaoEntidade(x, y, z, idx) bool
+        +verificarPassagens(x, y, saida) bool
+        +adicionarArmadilha(...) void
+        +ativarArmadilhas(x, y, entrou) vector~ResultadoArmadilha~
+        +adicionarBau(x, y, item) void
+        +abrirBauAdjacente(x, y) unique_ptr~Item~
+    }
+
+    class Posicao {
+        -int x
+        -int y
+        -int z
+        -Mapa* mapaAtual
+        -int indiceEntidadeMapa
+        +movimentar(dx, dy, dz, ativarPassagem) bool
+        +definirMapa(novoMapa, x, y, z) bool
+        +ocuparCelula() bool
+        +liberarCelula() void
+        +obterPosicao() Dados
+    }
+
+    Entidade *-- "1" Posicao : possui
+    Posicao --> "0..1" Mapa : referencia
+    Mapa *-- "0..*" Item : guarda em baus
+
+    %% ==========================================
+    %% MOTOR, CAMPANHA E GERENCIADORES
+    %% ==========================================
+    class JogoEngine {
+        -Mapa* mapaAtual
+        -vector~Mapa*~ todosMapas
+        -Jogador* jogador
+        -unique_ptr~Inventario~ inventarioJogador
+        -vector~unique_ptr~Monstro~~ monstros
+        -GerenciadorLog log
+        -bool jogoEmAndamento
+        -bool jogadorEntrouEmCelula
+        +getInventario() Inventario*
+        +definirMapaAtual(novoMapa : Mapa*) void
+        +iniciarModoInterativo() void
+        +atualizarTurno() void
+        +verificarFimDeJogo() bool
+        +salvarPartida(pastaSaves : string) void
+    }
+
+    class Campanha {
+        +QUANTIDADE_MAPAS : size_t$
+        -vector~unique_ptr~Mapa~~ mapas
+        -vector~unique_ptr~Monstro~~ monstros
+        +mapaInicial() Mapa*
+        +obterMapa(indice : size_t) Mapa*
+        +quantidadeMapas() size_t
+        +liberarMonstros() vector~unique_ptr~Monstro~~
+    }
+
+    class GerenciadorLog {
+        -string arquivoSaida
+        -vector~string~ historicoEventos
+        -int turnosJogados
+        -int danoCausado
+        -int danoSofrido
+        -int monstrosDerrotados
+        -int itensColetados
+        +registrarEvento(evento : string) void
+        +gerarRelatorioFinal() void
+        +incrementarTurnos() void
+        +adicionarDanoCausado(dano : int) void
+        +adicionarDanoSofrido(dano : int) void
+        +incrementarMonstrosDerrotados() void
+        +incrementarItensColetados() void
+    }
+
+    class GerenciadorSave {
+        <<utility>>
+        +gerarProximoNomeSave(pasta : string)$ string
+        +listarSavesDisponiveis(pasta : string)$ vector~string~
+        +salvarPartida(jogador, mapa, inv, pasta)$ string
+        +carregarPartida(caminho, jogador, mapas, inv)$ Mapa*
+    }
+
+    JogoEngine *-- "1" Inventario : possui
+    JogoEngine *-- "0..*" Monstro : gerencia
+    JogoEngine *-- "1" GerenciadorLog : possui
+    JogoEngine --> "1" Jogador : controla
+    JogoEngine --> "1..*" Mapa : gerencia
+    Campanha *-- "13" Mapa : cria e possui
+    Campanha o-- "0..*" Monstro : cria e libera
+    GerenciadorSave ..> Jogador : salva/carrega
+    GerenciadorSave ..> Mapa : salva/carrega
+    GerenciadorSave ..> Inventario : salva/carrega
+
+    %% ==========================================
+    %% COMBATE, IA E FÁBRICA
+    %% ==========================================
+    class Combate {
+        <<utility>>
+        +DIVISOR_RESPINGO : int$
+        +executarAtaque(atacante, alvo)$ ResultadoAtaque
+        +distancia(a, b)$ int
+        +alvoAoAlcance(atacante, alvo, alcance)$ bool
+        +executarAtaqueComAlcance(atacante, alvo, alcance)$ ResultadoAtaque
+        +executarAtaqueEmArea(...)$ ResultadoArea
+        +executarAtaqueDeMonstro(...)$ ResultadoArea
+    }
+
+    class ControladorBot {
+        <<utility>>
+        +executarTurno(bot : Monstro*, alvo : Jogador*, mapa : Mapa*)$ void
+        -estrategiaGuerreiro(bot, alvo, mapa)$ void
+        -estrategiaMago(bot, alvo, mapa)$ void
+        -estrategiaChefe(bot, alvo, mapa)$ void
+        -estaNoAlcance(bot, alvo, alcance)$ bool
+        -moverEmDirecaoAoAlvo(bot, alvo, mapa)$ void
+    }
+
+    class FabricaMonstros {
+        <<factory>>
+        +dados(tipo : TipoInimigo)$ DadosInimigo
+        +doBioma(bioma : Bioma)$ vector~TipoInimigo~
+        +criar(tipo, mapa, x, y, z)$ unique_ptr~Monstro~
+    }
+
+    Combate ..> Entidade : calcula dano
+    Combate ..> Monstro : ataque com alcance/area
+    ControladorBot ..> Monstro : comanda
+    ControladorBot ..> Jogador : mira
+    ControladorBot ..> Mapa : navega
+    FabricaMonstros ..> Monstro : instancia
+    FabricaMonstros ..> Mapa : posiciona em
+
+    %% ==========================================
+    %% ENUMS E EXCEÇÕES
+    %% ==========================================
+    class Bioma {
+        <<enumeration>>
+        Floresta
+        Ruinas
+        Castelo
+        ChefeFinal
+    }
+
+    class TipoInimigo {
+        <<enumeration>>
+        Goblin
+        GoblinArqueiro
+        AlquimistaDeFogo
+        GoblinChefe
+        Urso
+        Capanga
+        Bandido
+        AlquimistaDeVeneno
+        LiderDaGangue
+        GuerreiroDoCastelo
+        ArqueiroDoCastelo
+        MortoVivo
+        Cultista
+        ArquimagoDoMal
+    }
+
+    class Arquetipo {
+        <<enumeration>>
+        Guerreiro
+        Arqueiro
+        Mago
+        Cultista
+        Chefe
+        ChefeMago
+    }
+
+    class runtime_error {
+        <<std>>
+    }
+    class ArquivoNaoEncontradoException
+    class ComandoInvalidoException
+    class ForaDosLimitesException
+
+    runtime_error <|-- ArquivoNaoEncontradoException
+    runtime_error <|-- ComandoInvalidoException
+    runtime_error <|-- ForaDosLimitesException
+
+    Mapa --> Bioma
+    FabricaMonstros ..> TipoInimigo
+    FabricaMonstros ..> Arquetipo
+    FabricaMonstros ..> Bioma
+    Cultista ..> TipoInimigo
+
 ```
 
 ## 🧱 Conceitos de POO Aplicados
